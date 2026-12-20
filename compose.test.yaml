@@ -1,0 +1,27 @@
+name: mdreader-tests
+services:
+  db:
+    image: postgres:17-bookworm@sha256:73ff6ad13849baed31c40cddafedc540c259970a7217455e7ef0564b5e833708
+    environment:
+      POSTGRES_USER: reviewer
+      POSTGRES_DB: mdreader
+      POSTGRES_PASSWORD: test-only
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "reviewer", "-d", "mdreader"]
+      interval: 2s
+      retries: 20
+  tests:
+    build:
+      context: .
+      target: tests
+    environment:
+      APP_DB_PASSWORD: test-only
+      DJANGO_SECRET_KEY: tests-only
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-ec", "python manage.py makemigrations --check --dry-run && pytest -q"]
+networks:
+  default:
+    internal: true

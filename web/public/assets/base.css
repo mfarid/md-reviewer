@@ -1,0 +1,47 @@
+:root {
+  --paper: #f8f8f4;
+  --ink: #202e2b;
+  --accent: #18594f;
+  --mint: #e6f0ea;
+  --muted: #606e6a;
+  --line: #dedfd7;
+  --serif: Georgia, 'Times New Roman', serif;
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+h1 { font: 500 42px/1.13 var(--serif); letter-spacing: -.035em }
+h2 { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 18px; letter-spacing: -.02em }
+svg { flex: none }
+a { text-decoration: none; color: var(--accent) }
+button, input, textarea { font: inherit; color: inherit }
+button, summary { cursor: pointer }
+button, .toolbar a, small, .count, .local { display: inline-flex; align-items: center; gap: 7px }
+button, .toolbar a { border: 0; font-size: 14px; font-weight: 550; background: none; padding: 0 }
+button { justify-content: center; border-radius: 8px; transition: background .15s }
+button:disabled { opacity: .55; cursor: default }
+button svg, h2 svg, .toolbar a svg, small svg { width: 17px; height: 17px }
+:focus-visible { outline: 3px solid #b67045; outline-offset: 3px }
+.primary { background: var(--accent); color: white; padding: 11px 17px }
+.primary:hover:enabled { background: #10483f }
+.quiet, .toolbar a { color: var(--accent); padding: 8px }
+.quiet:hover:enabled, .toolbar a:hover { background: var(--mint) }
+input:not([hidden]), textarea { display: block; width: 100%; border: 1px solid #cfd5cd; border-radius: 9px; padding: 12px; background: #fff }
+textarea { resize: vertical }
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px }
+[role=alert] { font-size: 14px; color: #963820; margin: 14px 0 }
+.brand { display: inline-flex; gap: 11px; align-items: center; color: var(--ink); font: 600 23px var(--serif); letter-spacing: -.05em }
+.card { border: 1px solid var(--line); background: #fff; border-radius: 16px; box-shadow: 0 3px 10px #28392105 }
+.login { display: grid; place-items: center; min-height: 100svh; padding: 20px }
+.login main { width: min(100%, 410px) }
+.login .brand { display: flex; justify-content: center; margin: 0 auto 26px; font-size: 27px }
+.login form { padding: 34px }
+.login h1 { font-size: 36px }
+.login h1 + p, .login details { color: var(--muted); margin-top: 8px }
+.login label { display: block; margin: 22px 0 6px; font-weight: 550; font-size: 14px }
+.login button { width: 100%; margin-top: 26px }
+.login details { font-size: 14px; margin: 20px auto; text-align: center }
+.login summary { color: var(--accent); margin-bottom: 10px }
+.login code { display: block; text-align: left; padding: 12px; border-radius: 6px; background: var(--mint); margin-top: 8px; overflow-wrap: anywhere }

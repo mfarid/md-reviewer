@@ -1,0 +1,9 @@
+# Isolate both services before startup. Test browsers share app loopback.
+services:
+  app:
+    ports: !override []
+    networks: !override [private]
+    environment:
+      PYTHONPATH: /audit
+    volumes:
+      - ${AUDIT_PATH:?Set audit directory}:/audit:ro

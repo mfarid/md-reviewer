@@ -1,0 +1,84 @@
+# MD Reader
+
+**Version 1.0.0** · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.0.0.md) · [Review plan](review-tool-plan.md)
+
+Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
+
+## Review and submit feedback
+
+1. Paste text or choose a UTF-8 file up to 1 MiB and 5,000 sections. Select **Open document**. Plain text works. A leading `# Title` names the document, each `## Heading` starts a section, and introductory text gets its own section. If there are no H2s, the shallowest remaining heading level is used. Use **Try example** for a walkthrough.
+2. Use the outline to search and filter. Choose **Comment** for the whole section or the speech bubble beside a paragraph for a quote. Select **Change request** or **Private note**. **Draft saved** means you can resume later. Press **Save comment** or Cmd/Ctrl+Enter to include a request in feedback.
+3. Choose **Preview feedback** at any time. Inspect the exact Markdown and use **Copy feedback** or **Download Markdown**. Only open change requests appear. The full original is optional. Paste the result into a local editor or a chat of your choice. If you use a hosted service, anything you paste leaves your Mac. Nothing is sent automatically.
+4. Choose **Add revision** to edit a copy, paste the full revised Markdown, or import a file. Use **Preview revision** for a change report before saving. The local editor autosaves separately. Pasted and imported revisions stay temporary until you save the version. Canceling an import leaves your autosaved copy in place.
+5. Inspect the changes, then choose **Save version**. New revisions open on changed, added or moved sections when present. Use **Show all sections** to bring back the entire outline. **View changes** opens a section diff, and **Compare versions** includes the entire source. **History & backup** compares any older version against the current one.
+6. A change request revokes approval. Resolving the last request leaves the section pending. Check **Unplaced** for earlier comments that need manual reassignment or resolution. Under **Removals & title**, inspect previous text and comments and acknowledge each deletion or title change. **Mark review complete** becomes available once all sections are approved, all requests resolved and all review items acknowledged. Copying feedback never resolves a request.
+
+## How revision comparison works
+
+- Give each review heading a stable unique ID such as `## [S03] Recovery`. Without an ID, a unique exact heading path is used. A repeated ID or ambiguous path is treated as a removal and an addition. The [example prompt](docs/prompts/create-reviewable.md) is optional.
+- Only an identical, unmoved section can retain its approval. Line endings are normalized. A single digit, extra space, indentation change or heading edit revokes approval. Inserting a section above existing ones does not move them. Reversing the order flags every participant. An edited section can also count as moved.
+- Use **Lines**, **Words** (for shorter selections) or **Side by side** in the report. **Show whitespace** makes spaces, tabs and newlines visible. If highlighting exceeds its time budget, the app displays both sources. Nonadjacent and pre-upgrade versions support full-source comparison. New consecutive revisions also get section reports.
+- Open comments follow unambiguous exact quotes within the matched section. For duplicates the reader checks surrounding text. Section-level comments without quotes, missing quotes and ambiguous matches stay unplaced. Removed sections remain available even when you save another revision without acknowledging them. Acknowledging a removal never resolves a request.
+
+Reopen a document to resume the saved section and filter. If a save conflicts with another tab, download unsaved drafts before reloading. Restore those drafts by copying text from the downloaded file. The separate JSON project backup below includes drafts already saved on the server.
+
+## First launch
+
+For an offline Mac, copy the archive for its processor and the matching .sha256 file from `releases/`. Follow [the offline guide](docs/offline.md). Each archive contains the application, PostgreSQL, Compose configuration and local scripts. Keep your .env, documents and backups private.
+
+### Building from source
+
+Start Docker Desktop with Compose. Run these commands in the project directory. The first build needs internet access. The Mac shell uses OpenSSL. Runtime dependencies stay in containers.
+
+```sh
+./scripts/init-local.sh
+docker compose up --build --wait
+docker compose exec app python manage.py create_local_user
+```
+
+Choose a local username and password. Open [MD Reader](http://127.0.0.1:8080/). Public registration is disabled. To change a password, run `docker compose exec app python manage.py changepassword USERNAME`.
+
+## Backups and upgrades
+
+- **History & backup → Download JSON backup** includes source, history, comments, private notes, decisions, drafts and reading positions. **Documents → Restore JSON as new document** validates a file up to 20 MiB and creates a separate project. Deleting a document removes its stored history and drafts. Previously downloaded files remain on disk.
+- For a full backup including accounts, run the following from the project directory. Choose a directory on encrypted storage. Only use trusted database dumps. The drill restores into a fresh disposable PostgreSQL instance, checks counts before and after migration, tests sign-in and export, then removes that temporary instance.
+
+```sh
+dump=$(./scripts/backup.sh "$HOME/MDReaderBackups")
+./scripts/restore-test.sh "$dump"
+```
+
+Back up before upgrades and after important reviews. Keep the previous image and a matching dump for rollback. For upgrades from an earlier release, save open comments first, build with `docker compose build app`, rehearse the new image with the restore drill, then run `docker compose up --no-build --pull never --wait` and refresh the page. Comments from 0.1 become change requests. Choose **Make private** to exclude one from feedback. Version 1.0 accepts earlier JSON backups. It leaves existing decisions in place and calculates approval carryover on new revisions. Keep PostgreSQL major upgrades separate.
+
+## Stop and resume offline
+
+```sh
+docker compose stop
+docker compose up --no-build --pull never --wait
+```
+
+`docker compose down` removes containers and networks but retains the PostgreSQL volume `mdreader_data`. **Do not use `docker compose down -v`** unless you intend to erase your accounts, documents and comments. Docker resets can also erase them. Preserve the private `.env` created at setup. Re-running the script leaves it unchanged. Regenerating it breaks database access for an existing volume.
+
+The app serves compiled Vue and Django via Gunicorn and WhiteNoise. Only the app publishes a port, on loopback. PostgreSQL 17 uses an internal network and a separate non-superuser application role. Input HTML, links and images are inert. No external AI, analytics, fonts or scripts are used. Use a trusted local machine and protect the volume and backups with disk encryption.
+
+## Verification
+
+```sh
+./scripts/test.sh
+docker compose build app
+./scripts/smoke.sh
+```
+
+The Docker test runner performs Vue type checks, Vitest, the production build, migration checks and pytest on disposable PostgreSQL. Docker may reuse unchanged successful build layers.
+
+The smoke test uses both cached images and an ephemeral loopback port. It verifies port bindings, disconnects the app from its outward-facing network, saves a comment, recreates both containers, recovers the comment, checks a text change and a deletion, then restores the project under a fresh account.
+
+Optional browser verification uses local Node, Playwright and Chrome. Run `./scripts/browser-check.sh` with Playwright available to Node. Both checks use separate temporary Compose projects and remove their own test volumes.
+
+## Packaging and release
+
+Run `./scripts/package.sh` on a connected build machine with Docker Buildx and both Linux architectures available. It writes a separate archive and checksum per architecture to `releases/`. Distribute the expected SHA-256 through a trusted channel. Keep previous releases in separate folders.
+
+Run `./scripts/test.sh --release` to build the test and runtime images, run the smoke and upgrade drills, regenerate the archives and test fresh installs in Docker with Chromium, Firefox and WebKit. The upgrade drill expects the previous local image `mdreader:0.4.0`. For an existing archive with the test runner built, use `./scripts/check-package.sh mdreader-1.0.0-arm64.tar.gz` or its amd64 equivalent. An optional list of engines limits the run. The temporary test configuration removes published ports and attaches both services and the browser to a single internal network. It never needs the live review database.
+
+For a host performance check, run `REVIEW_PERF=1 ./scripts/browser-check.sh` with Chrome and the locked Playwright package available to Node. See the [release record](docs/release-1.0.0.md) for the results and remaining physical device checks.

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · MD Reader</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="icon" href="/assets/mark.svg">
+</head>
+<body class="login">
+  <main>
+    <div class="brand"><img src="/assets/mark.svg" alt="" width="38" height="38">MD Reader</div>
+    <form method="post" class="card">
+      {% csrf_token %}
+      <h1>Sign in</h1>
+      <p>Open your local review workspace.</p>
+      {% if form.errors %}<p role="alert">Check your username and password and try again.</p>{% endif %}
+      <label for="id_username">Username</label>
+      {{ form.username }}
+      <label for="id_password">Password</label>
+      {{ form.password }}
+      <button class="primary">Sign in</button>
+    </form>
+    <details>
+      <summary>First time here?</summary>
+      From the project directory, create your account in Terminal.
+      <code>docker compose exec app python manage.py create_local_user</code>
+    </details>
+  </main>
+</body>
+</html>

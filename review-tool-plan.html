@@ -1,0 +1,612 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI output review tool | Implementation plan</title>
+<style>
+:root{--ink:#172e38;--text:#334752;--muted:#536a72;--teal:#006854;--faint:#e8f4ee;--line:#d6dfdd}
+*{box-sizing:border-box}html{scroll-padding-top:16px}body{font:16px/1.6 system-ui,sans-serif;color:var(--text);background:#f6f8f5;margin:0}main{max-width:1210px;display:grid;grid-template-columns:232px minmax(0,1fr);gap:48px;margin:auto;padding:45px 40px 100px}
+aside{position:sticky;top:32px;align-self:start;max-height:calc(100vh - 48px);overflow:auto}aside a{display:flex;align-items:center;gap:13px;padding:7px 8px;text-decoration:none;font-size:14px;color:var(--text);border-radius:6px}aside a:hover,aside a.active{background:#deeee6;color:var(--teal)}
+b,.eyebrow{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.08em;color:var(--teal)}.eyebrow{text-transform:uppercase;letter-spacing:.14em}
+#meter{margin:18px 7px 0;border-top:1px solid var(--line);padding-top:16px;font-size:13px}
+progress{display:block;width:100%;height:7px;accent-color:var(--teal);margin:7px 0}
+h1,h3,summary,strong{color:var(--ink)}h1{font-size:clamp(30px,4.2vw,50px);line-height:1.05;letter-spacing:-.047em;margin:12px 0 20px}h3{line-height:1.3;margin:26px 0 10px;font-size:19px}
+p{margin:12px 0 17px}li{margin:7px 0}ul,ol{padding-left:23px}a{color:var(--teal);text-underline-offset:3px}
+.table{overflow:auto;border:1px solid var(--line);border-radius:9px;background:white;margin:19px 0}
+table{width:100%;border-spacing:0;font-size:14px;line-height:1.48;text-align:left}td,th{padding:11px 14px;vertical-align:top;overflow-wrap:anywhere}th{background:#eaf1ef;color:#264a45;font-size:13px}td{border-top:1px solid #e2e8e5}td:first-child{font-weight:600;color:#203b44;min-width:110px}header td:first-child{width:21%}
+header p:last-child{padding:14px 18px;border-left:3px solid var(--teal);background:var(--faint);font-size:15px}
+section{min-width:0}summary{display:flex;align-items:center;gap:20px;list-style:none;cursor:pointer;padding:17px 21px;font-size:18px;font-weight:650;letter-spacing:-.012em}summary::-webkit-details-marker{display:none}summary i{margin-left:auto;width:10px;height:10px;border-bottom:2px solid var(--teal);border-right:2px solid var(--teal);transform:rotate(45deg);flex:none}details[open] i{transform:rotate(225deg)}
+summary small{font-size:14px;font-weight:400;color:var(--muted);display:block;letter-spacing:0}details{border:1px solid var(--line);border-radius:10px;background:white;margin-bottom:10px}details[open]{border-color:#9bbeb4}details[open] summary{border-bottom:1px solid var(--line)}summary:hover{background:#f2f9f5;border-radius:10px}
+details.read summary b{font-size:0}details.read summary b:before{content:'✓';font-size:15px}
+article{padding:7px 22px 17px}footer,.tools{display:flex;align-items:center;justify-content:space-between;gap:8px}footer{margin-top:22px;border-top:1px solid var(--line);padding-top:13px;font-size:14px}input{width:16px;height:16px;accent-color:var(--teal);vertical-align:middle}label{cursor:pointer}
+button{font:600 13px system-ui;border-radius:6px;background:white;color:var(--teal);border:1px solid #b7ccc5;padding:8px 12px;cursor:pointer}button:hover{background:#edf5f0}.tools{margin:30px 0 12px}
+.snippet{position:relative}pre{background:#172f38;color:#edf6f1;padding:48px 17px 18px;white-space:pre-wrap;border-radius:8px;overflow-wrap:anywhere;line-height:1.55}code{font:14px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}.copy{position:absolute;top:9px;right:10px;padding:5px 11px}*:focus-visible{outline:3px solid #c0792a;outline-offset:2px}
+@media(max-width:920px){main{display:block;padding:28px 18px}aside{display:none}article{padding:4px 14px 12px}summary{gap:13px;padding:14px}td,th{padding:9px}.table table:has(th:nth-child(3)){min-width:550px}}
+@media print{aside,.tools,button,footer{display:none}main{display:block;padding:0}body{background:white;font-size:11pt}details{border:none}article{padding:0}summary{padding:12px 0}tr,pre,summary{break-inside:avoid}pre{background:#eee;color:#111}}
+</style></head><body id="top"><main><aside><a href="#top"><span class="eyebrow">Overview</span></a><a href="#delivery-plan"><b>01</b>Delivery plan</a><a href="#local-docker-setup"><b>02</b>Local Docker setup</a><a href="#review-workflow"><b>03</b>Review workflow</a><a href="#frontend-architecture"><b>04</b>Frontend architecture</a><a href="#markdown-rules"><b>05</b>Markdown rules</a><a href="#local-data"><b>06</b>Local data</a><a href="#python-api"><b>07</b>Python API</a><a href="#feedback-and-prompts"><b>08</b>Feedback and prompts</a><a href="#revision-comparison"><b>09</b>Revision comparison</a><a href="#release-checks"><b>10</b>Release checks</a><a href="#pilot"><b>11</b>Pilot</a><a href="#optional-rds"><b>12</b>Optional RDS</a><a href="#first-task"><b>13</b>First task</a><div id="meter"><span id="count"></span><progress max="13" value="0"></progress><small id="save"></small></div></aside>
+<section><header><div class="eyebrow">Implementation plan &nbsp; / &nbsp; Docker edition</div><h1 id="ai-output-review-tool">AI output review tool</h1>
+<p><strong>Run the complete review workflow on your Mac with Docker Compose.</strong> Paste a long answer, read its summary, leave comments, export feedback and compare the next draft. All of this works with the network disconnected after setup. No AWS account, AI API key or external assistant is required.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Decision</th>
+<th>Version 1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Frontend</td>
+<td>Vue 3, TypeScript, Vite and plain CSS. Serve compiled assets locally</td>
+</tr>
+<tr class="even">
+<td>Backend</td>
+<td>Python, Django and Django REST Framework</td>
+</tr>
+<tr class="odd">
+<td>Data</td>
+<td>Local PostgreSQL with a persistent Docker volume and file backups</td>
+</tr>
+<tr class="even">
+<td>Deployment</td>
+<td>Two running containers. One browser address at <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a></td>
+</tr>
+<tr class="odd">
+<td>AI</td>
+<td>Use a supplied summary or an excerpt. Edit locally or use a separately installed local model</td>
+</tr>
+<tr class="even">
+<td>Effort</td>
+<td>9–13 developer-days to pilot, 15–23 total for the local MVP</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>Start here.</strong> Prove the smallest complete loop first. Open a plan, comment on one section, restart the containers and recover the comment. Then measure whether the review process saves time compared with a good prompt alone.</p>
+</header>
+<div class="tools"><span class="eyebrow">13 sections</span><button id="toggle">Expand all</button></div><details id="delivery-plan"><summary><b>01</b><span>Delivery plan<small>Five phases, effort and exit tests</small></span><i aria-hidden="true"></i></summary><article><p>Estimates assume one developer familiar with Vue, Django and Docker, a single local reviewer and desktop browsers. Each phase includes tests. Allow additional calendar time for pilot feedback. Hosted accounts, collaboration, bundled model inference and AWS deployment are separate work.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Phase</th>
+<th>Effort</th>
+<th>What to build</th>
+<th>Exit test</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Local foundation</td>
+<td>3–4 days</td>
+<td>Compose, Python application, database migrations, local sign-in, Vue build, import and one section comment</td>
+<td>Start from an empty volume. Save a comment and recover it after recreating the containers</td>
+</tr>
+<tr class="even">
+<td>2. Read and review</td>
+<td>3–4 days</td>
+<td>Summary, outline, source view, decisions, paragraph comments, drafts and resume</td>
+<td>Close and reopen the browser. Continue from the last section without losing notes</td>
+</tr>
+<tr class="odd">
+<td>3. Respond</td>
+<td>3–5 days</td>
+<td>Feedback preview, file export, local revision editor, JSON restore and database backup</td>
+<td>With Wi-Fi off, export two requests, revise a copy and restore a project into a clean workspace</td>
+</tr>
+<tr class="even">
+<td>4. Verify</td>
+<td>3–5 days</td>
+<td>Section matching, text differences, moved or removed content and unresolved comment handling</td>
+<td>A one-digit change invalidates approval. A deletion remains visible</td>
+</tr>
+<tr class="odd">
+<td>5. Package and release</td>
+<td>3–5 days</td>
+<td>Offline image bundle, upgrade and recovery drill, cross-browser, privacy and performance checks</td>
+<td>A second offline installation passes the full workflow using only packaged resources</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>Pilot after phase 3.</strong> Use the local editor and manual full-text comparison first. If working with comments already saves time, add automated change detection. Protect the original document and all feedback throughout.</p>
+<footer><label><input type="checkbox" value="delivery-plan"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="local-docker-setup"><summary><b>02</b><span>Local Docker setup<small>Two containers, one address and offline startup</small></span><i aria-hidden="true"></i></summary><article><h3 id="what-runs-on-the-machine">What runs on the machine</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Implementation</th>
+<th>Exposure</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Browser</td>
+<td>Vue production bundle with local styles, fonts, parser and comparison library</td>
+<td>One origin at 127.0.0.1 on port 8080</td>
+</tr>
+<tr class="even">
+<td>app</td>
+<td>Multi-stage build compiles Vue with Node and Vite. Final Python image serves the built page and hashed assets with Django, WhiteNoise and Gunicorn. Django handles /api/v1/</td>
+<td>Publish only <code>127.0.0.1:8080:8000</code>. Gunicorn listens on port 8000 inside the container</td>
+</tr>
+<tr class="odd">
+<td>db</td>
+<td>PostgreSQL 17, pinned to a tested patch and digest when packaging. Mount a named volume at <code>/var/lib/postgresql/data</code></td>
+<td>Reachable by app at <code>db:5432</code> on the private Compose network. No published DB port</td>
+</tr>
+<tr class="even">
+<td>Host files</td>
+<td>User-selected Markdown, JSON project exports, database dumps and offline image archives</td>
+<td>The user controls file selection. No home-directory mount or Docker socket in the app</td>
+</tr>
+</tbody>
+</table>
+</div><p>Bundle the frontend into the application image so only two services stay up. Keep frontend and backend source directories separate. No host Python, Node, PostgreSQL, external identity provider, S3, Redis or queue is needed for normal use. Provide a development override for hot reload later. Test releases using the packaged images.</p>
+<h3 id="startup-contract-for-the-implementation">Startup contract for the implementation</h3>
+<ol type="1">
+<li>Pin dependencies with lockfiles. Supply <code>compose.yaml</code>, a multi-stage Dockerfile, <code>.env.example</code>, a secret initialization script and a short README. Use a stable Compose project name and named volume. Keep secrets, local exports and dumps out of Git and the Docker build context.</li>
+<li>Generate unique local secrets once with a bundled script. Preserve them across restarts. Separate the database bootstrap role from the non-superuser application role. Use a first-run local user command with an interactive password prompt. Disable public registration.</li>
+<li>Gate app startup on the database health check using <code>pg_isready</code> and <code>service_healthy</code>. Run migrations once in the single app entrypoint before starting Gunicorn. Fail visibly if migrations fail. Return readiness only after a database query succeeds. Include a health check using the Python standard library.</li>
+<li>Bind only to loopback. Use a private network for the database, validate Host and Origin, require CSRF protection on writes and use local session authentication. Verify that the database cannot be reached on a host port. Test the published port on Docker Desktop for Mac with external network access disabled.</li>
+</ol>
+<h3 id="proposed-commands-for-the-finished-repository">Proposed commands for the finished repository</h3>
+<p>These are implementation targets. The application and scripts still need to be built.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># First source build on a connected machine with Docker Compose</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./scripts/init-local.sh</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose up <span class="at">--build</span> <span class="at">--wait</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose exec app python manage.py create_local_user</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Open http://127.0.0.1:8080 in a browser</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Stop, then resume with cached images and the same data</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose stop</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose up <span class="at">--no-build</span> <span class="at">--pull</span> never <span class="at">--wait</span></span></code></pre></div>
+<p><strong>Fully offline installation.</strong> For a machine that cannot download dependencies, prepare a release on a connected build host. Package the app image and matching PostgreSQL image with <code>docker image save</code>, along with the Compose file, scripts and checksums. Use explicit image tags in Compose. Supply native arm64 for Apple Silicon and amd64 for Intel. Test each advertised platform. On a clean machine with Docker and Compose installed, verify checksums, run <code>docker image load -i review-images.tar</code>, initialize secrets, start with the offline command above and create the local user. The release must contain every required runtime asset.</p>
+<p><strong>Offline acceptance test.</strong> Disconnect the network before first launch of the loaded bundle. Import, read, comment, restart, export feedback, edit a draft, compare, back up and restore. Verify no external network attempts by the app or page. Do not require a license check, analytics, a CDN or a hosted model. Test clipboard denial using the download fallback.</p>
+<h3 id="local-revisions-without-an-ai-account">Local revisions without an AI account</h3>
+<p>The default path is a local Markdown editor with a “Create revision from copy” action. Let the user edit a duplicate, inspect changes and save a new immutable snapshot. Also support import from a local text editor. If the user already runs a local model, the same exported prompt can be pasted into it manually. An external AI chat is optional and takes content outside the local boundary. Never send it automatically. Automated reasoning and AI-written summaries are outside the core release.</p>
+<footer><label><input type="checkbox" value="local-docker-setup"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="review-workflow"><summary><b>03</b><span>Review workflow<small>From first read to final approval</small></span><i aria-hidden="true"></i></summary><article><h3 id="a-start-a-review">A. Start a review</h3>
+<p>Offer a paste area, a file picker for UTF-8 Markdown or plain text, and a recent documents list. Make <strong>New document</strong> and <strong>Add revision</strong> distinct actions. An imported file is a snapshot. The app never writes back to the source file.</p>
+<p>Show the document title, number of sections and local save status. For new users, include a short example with a sample revision so they can try the complete workflow before using their own material.</p>
+<h3 id="b-read-what-matters-first">B. Read what matters first</h3>
+<ul>
+<li><strong>First screen</strong> shows the supplied summary, any explicitly labelled decisions or risks, and the outline. If no summary exists, show a short excerpt labelled “Opening text”. Keep the full source one click away.</li>
+<li><strong>Left pane</strong> lists headings, review states and comment counts. Add filters for pending, changes requested, changed and all. Show the active filter and how many sections it hides.</li>
+<li><strong>Reading pane</strong> opens one section at a time by default. Offer expand all, next pending, previous section, search across collapsed sections and a source view. Keep code horizontally scrollable.</li>
+<li><strong>Comment drawer</strong> opens from a section heading or paragraph action. Include the quoted text, comment, edit, resolve and reopen. Use a single reading column with a slide-out outline on narrow screens.</li>
+</ul>
+<h3 id="c-record-a-decision">C. Record a decision</h3>
+<p>Use three states. <strong>Pending</strong> is the default. <strong>Reviewed</strong> means the user accepted this exact section. <strong>Changes requested</strong> requires a written request. A note is independent of the decision. Adding a change request to a reviewed section revokes its approval. Resolving the last request returns that section to pending until the reviewer accepts it.</p>
+<p>Show “4 of 7 reviewed · 2 need changes · 1 pending”. Count each reviewable section once. Expanding, scrolling or copying feedback never marks anything reviewed. Keep removed sections in a separate acknowledgement list. Allow feedback at any time, but require all current sections reviewed, all removals acknowledged and all blocking requests resolved to mark the revision complete.</p>
+<h3 id="d-close-the-loop">D. Close the loop</h3>
+<p>Preview feedback grouped by heading. Open <strong>Create revision from copy</strong> to edit locally, or export feedback and import the revised Markdown under <strong>Add revision</strong>. During the pilot, provide the old and new source side by side. Start the next review with changed and new sections, removals, and any outstanding work from the prior draft. Let the user switch back to the full document immediately.</p>
+<footer><label><input type="checkbox" value="review-workflow"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="frontend-architecture"><summary><b>04</b><span>Frontend architecture<small>Vue modules, dependencies and build size</small></span><i aria-hidden="true"></i></summary><article><p><strong>Use Vue 3 with the Composition API.</strong> Your team can reuse existing Vue experience. Keep the application small with compiled components, native HTML controls, CSS variables and a few focused modules. A single workspace and a document list can share one application shell.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Concern</th>
+<th>Choice</th>
+<th>Boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Build and UI</td>
+<td>Vite, TypeScript in strict mode, Vue single-file components</td>
+<td>No SSR, UI suite or global state library initially</td>
+</tr>
+<tr class="even">
+<td>Markdown</td>
+<td>markdown-it token stream with raw HTML disabled</td>
+<td>One parser drives the outline, block anchors and display</td>
+</tr>
+<tr class="odd">
+<td>Persistence</td>
+<td>Same-origin JSON API and a small typed client</td>
+<td>Keep all network access behind a repository. Django owns persistence</td>
+</tr>
+<tr class="even">
+<td>Comparison</td>
+<td>Lazy-load the diff package (jsdiff) for line and word differences</td>
+<td>Compare source text. Display changed text as escaped content</td>
+</tr>
+<tr class="odd">
+<td>Verification</td>
+<td>Vitest, Vue Test Utils and Playwright</td>
+<td>Pure logic tests, component behavior, browser journeys</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="suggested-repository">Suggested repository</h3>
+<div class="snippet"><button class="copy">Copy</button><pre class="text"><code>web/
+  src/
+    App.vue
+    components/    ImportPanel, Outline, SectionReader, CommentDrawer,
+                   FeedbackPreview, RevisionCompare, SaveIndicator
+    composables/   useWorkspace, useReview, useShortcuts
+    domain/        parseDocument, sectionIdentity, reviewState,
+                   compareVersions, locateAnchor, buildFeedback
+    api/           ReviewRepository, http, types, backup
+    workers/       compare.worker             # add if benchmarks warrant it
+    styles/        tokens.css, reader.css
+  tests/
+    fixtures/      plans, revisions, expected mappings and exports
+    unit/
+    e2e/
+backend/
+  config/          settings, URLs, WSGI
+  reviews/         models, serializers, views, services, migrations
+  tests/           API, permissions, concurrency and restore
+scripts/           init-local.sh, backup.sh, restore-test.sh, package.sh
+compose.yaml
+Dockerfile
+docs/
+  prompts/         create-reviewable.md, revise-document.md
+  decisions/       markdown-contract.md, revision-rules.md</code></pre>
+</div><p>Keep parsing, display and diff functions independent of Vue and HTTP. Django enforces data integrity and decision rules. Use shared fixture files to check both layers. Test them with strings and plain objects. Hide storage behind operations such as <code>createDocument</code>, <code>commitRevision</code>, <code>recordDecision</code>, <code>saveComment</code>, <code>loadWorkspace</code> and <code>restoreBackup</code>. The UI should update its save indicator only after a successful write.</p>
+<p><strong>Keep the first load light.</strong> Set an initial JavaScript budget of 200 KB compressed, excluding the lazy comparison module. Measure the production build. Skip syntax highlighting, diagram execution and large editor packages until users demonstrate a need. Render expanded sections on demand and search the underlying text.</p>
+<footer><label><input type="checkbox" value="frontend-architecture"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="markdown-rules"><summary><b>05</b><span>Markdown rules<small>Section boundaries and stable IDs</small></span><i aria-hidden="true"></i></summary><article><h3 id="agree-on-one-predictable-review-unit">Agree on one predictable review unit</h3>
+<ol type="1">
+<li>Keep the original input intact. Decode UTF-8, preserve the source and record line ranges. Normalize line endings only for matching. Preserve indentation, trailing spaces and fenced code.</li>
+<li>Parse headings from top-level Markdown tokens. Ignore heading-like text in code fences, quotes and list items. Use a leading H1 as the title when available. Use the filename or a short first line otherwise. Keep any title-only prefix as an indexed metadata range to preserve full source coverage.</li>
+<li>Prefer H2 headings as review units. Keep H3 and deeper headings inside their parent as navigation shortcuts. If H2 is absent, use the shallowest remaining heading level. Keep nonempty introductory text as its own section. With no headings, use one review unit with paragraph anchors.</li>
+<li>Keep every source range accessible, including title, tables, footnotes and unsupported formatting. Display the supplied summary once at the top, tied to its own review state. A title change is also shown in the revision report.</li>
+<li>Accept an optional unique heading prefix such as <code>[S03]</code>. Strip it only from the visible label. Never use the heading text alone as a database key. If IDs repeat, show a warning and disable automatic carryover for the affected sections.</li>
+</ol>
+<h3 id="example-input">Example input</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># Product catalogue import</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">## [S01] Summary</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>Import CSV files into a staging table before publishing products.</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## [S02] Decision needed</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>Should duplicate SKUs update the original product or stop the import?</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## [S03] Failure handling</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>Reject the entire batch when any row fails validation.</span></code></pre></div>
+<p>The reviewer can challenge the all-or-nothing approach in S03 while leaving S02 open. Users can paste ordinary Markdown without any special prompt. Stable IDs simply make matching revisions more reliable.</p>
+<footer><label><input type="checkbox" value="markdown-rules"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="local-data"><summary><b>06</b><span>Local data<small>PostgreSQL, backups and recovery</small></span><i aria-hidden="true"></i></summary><article><p>Use PostgreSQL as the local source of truth. All browsers signing in to this installation see the same saved workspace. Keep only transient UI state in memory. A named volume survives container replacement but can be lost with a Docker reset, explicit volume deletion or machine failure.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Store</th>
+<th>Key and important fields</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Documents</td>
+<td>id, ownerId, title, activeVersionId, revisionCounter, createdAt, updatedAt</td>
+<td>A document owns a linear history</td>
+</tr>
+<tr class="even">
+<td>Versions</td>
+<td>id, documentId, parentId, source, parserVersion, createdAt</td>
+<td>Store immutable source snapshots</td>
+</tr>
+<tr class="odd">
+<td>Sections</td>
+<td>versionId + sectionId, logicalId, headingPath, startLine, endLine, ordinal</td>
+<td>Unique per snapshot. Logical identity may span revisions</td>
+</tr>
+<tr class="even">
+<td>Decisions</td>
+<td>versionId + sectionId, state, reason, inheritedFrom, updatedAt</td>
+<td>Preserve prior decisions for older snapshots</td>
+</tr>
+<tr class="odd">
+<td>Comments</td>
+<td>id, documentId, originVersionId, originSectionId, blockQuote, context, body, kind</td>
+<td>Preserve the original quote, even when deleted later</td>
+</tr>
+<tr class="even">
+<td>Placements</td>
+<td>commentId + versionId, sectionId, blockIndex, placement, resolution</td>
+<td>Track linked, unplaced or removed separately from open or resolved</td>
+</tr>
+<tr class="odd">
+<td>Review items</td>
+<td>versionId + itemId, type, oldSectionId, status</td>
+<td>Track removal acknowledgements and title changes</td>
+</tr>
+<tr class="even">
+<td>Drafts</td>
+<td>documentId + userId, baseVersionId, body, editToken, updatedAt</td>
+<td>Autosave separately from version history</td>
+</tr>
+<tr class="odd">
+<td>Reading position</td>
+<td>documentId + versionId, sectionId, blockIndex, filters</td>
+<td>Position is independent of review state</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="save-and-recovery-behavior">Save and recovery behavior</h3>
+<ul>
+<li>Write a snapshot, section index, inherited decisions, comment placements and the active version pointer in a single transaction. A failed import must leave the previous version active. Compare the expected active version before committing.</li>
+<li>Save decisions immediately. Persist a separate draft for local Markdown editing. Debounce comment drafts by about 300 ms and flush on blur. Show saving, saved or failed. Keep failed edits in memory with retry and download actions. Warn on navigation while unsaved.</li>
+<li>Prevent stale writes from another tab with a revision counter checked inside the write transaction. On conflict, keep the local draft and offer reload or export. Never silently overwrite a newer review.</li>
+<li>Export a versioned JSON backup containing source, history, comments, decisions and positions. Validate schema, size and references before restoring. Restore as a separate document with remapped IDs. Test round trips and an interrupted migration.</li>
+<li>Provide per-document deletion with a version and comment count, confirmation and a backup option. Delete dependent records transactionally. Explain that previously downloaded files remain on the device.</li>
+</ul>
+<h3 id="backup-and-upgrades">Backup and upgrades</h3>
+<ul>
+<li>Offer two independent recovery options. JSON export moves one project between installations. A PostgreSQL custom-format dump covers all workspace data, including local accounts. Store dumps outside the Docker volume in a user-selected backup directory with restrictive permissions.</li>
+<li>Implement <code>backup.sh</code> using <code>docker compose exec -T db pg_dump</code> with custom format redirected to a host file. Write a temporary file, check exit status and validate the archive before renaming. Recommend backups before each upgrade and after important reviews. Protect copies on encrypted storage.</li>
+<li>Implement <code>restore-test.sh</code> using <code>pg_restore</code> into a separate empty database. Validate document counts, historical versions, comments and approvals, then test sign-in and export. Never overwrite the active database during a drill. Keep the previous image and pre-upgrade dump for rollback.</li>
+<li>Document stop, restart and removal separately. Warn that <code>docker compose down -v</code> removes managed volumes. Do not include that flag in normal cleanup. Treat PostgreSQL major upgrades as explicit migrations.</li>
+</ul>
+<footer><label><input type="checkbox" value="local-data"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="python-api"><summary><b>07</b><span>Python API<small>Django endpoints, validation and concurrent edits</small></span><i aria-hidden="true"></i></summary><article><p>Keep one Django project, one reviews application and PostgreSQL. Use Django REST Framework serializers and service functions for transactional writes. Django serves a CSRF-protected login page and the Vue shell. Use Django sessions and scope every document, version and comment lookup to the logged-in owner. Run pytest-django against an isolated PostgreSQL test database.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Method and path under /api/v1</th>
+<th>Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>GET /documents/</code> and <code>POST /documents/</code></td>
+<td>List owned documents or import source with a title and parsed section ranges. Return document ID, active version and ETag</td>
+</tr>
+<tr class="even">
+<td><code>GET /documents/{id}/</code></td>
+<td>Fetch outline, review counts, saved position and current version token</td>
+</tr>
+<tr class="odd">
+<td><code>GET /documents/{id}/versions/{v}/</code></td>
+<td>Fetch immutable source, decisions and comments for one snapshot</td>
+</tr>
+<tr class="even">
+<td><code>PUT /documents/{id}/draft/</code></td>
+<td>Autosave the user's working copy with the base version ID. Keep original source unchanged</td>
+</tr>
+<tr class="odd">
+<td><code>POST /documents/{id}/versions/</code></td>
+<td>Commit full source, validated ranges and proposed mapping. Enforce the matching and approval rules server-side</td>
+</tr>
+<tr class="even">
+<td><code>PATCH /sections/{id}/decision/</code></td>
+<td>Apply a valid transition. Accept a required request body atomically when asking for changes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /sections/{id}/comments/</code> and <code>PATCH /comments/{id}/</code></td>
+<td>Create, edit, resolve, reopen or reassign a comment. Verify destination ownership and version</td>
+</tr>
+<tr class="even">
+<td><code>PUT /documents/{id}/position/</code></td>
+<td>Save reading position independently of the review concurrency token</td>
+</tr>
+<tr class="odd">
+<td><code>PATCH /review-items/{id}/</code></td>
+<td>Acknowledge removals or title changes</td>
+</tr>
+<tr class="even">
+<td><code>GET /documents/{id}/export/</code> and <code>POST /imports/</code></td>
+<td>Download a complete JSON backup or restore as a new project</td>
+</tr>
+<tr class="odd">
+<td><code>DELETE /documents/{id}/</code></td>
+<td>After UI confirmation, delete owned rows transactionally</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>Consistency rules.</strong> Use integer source line ranges over normalized line endings and verify they cover the source without overlaps or dropped text. Keep raw text for export. Validate mapping against the base version, section identity and exact stored slices before inheriting decisions. Never accept an inherited approval from the browser alone. Use <code>transaction.atomic()</code> with a row lock for version commits. Send <code>If-Match</code> on edits, return HTTP 412 on stale tokens, preserve drafts and offer reload or export. Serialize autosaves per document, with separate draft tokens. Give creates a client request ID to prevent duplicate snapshots on retries.</p>
+<footer><label><input type="checkbox" value="python-api"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="feedback-and-prompts"><summary><b>08</b><span>Feedback and prompts<small>Reusable instructions and a sample export</small></span><i aria-hidden="true"></i></summary><article><h3 id="prompt-for-cursor-or-claude">Prompt for Cursor or Claude</h3>
+<div class="snippet"><button class="copy">Copy</button><pre class="text"><code>Write the full proposal as Markdown. Start with an H1 title and an H2
+Summary of at most 60 words. Put decisions I must make next, then risks
+and implementation details. Omit empty sections.
+
+Give each H2 a stable unique ID such as ## [S01] Summary. Keep the same
+IDs when revising. Use H3 for detail, keep code in fenced blocks, and
+make assumptions explicit. Return the document without surrounding chat.</code></pre>
+</div><h3 id="generate-feedback-locally">Generate feedback locally</h3>
+<p>Build a deterministic Markdown export from unresolved requests ordered by section and source position. Include the document title, base version, heading or stable ID, short exact quote where available and the reviewer's instruction. Include unplaced requests in a separate group. Exclude private notes and document contents by default. Let the user inspect the exact export before copying. Provide a Markdown download if clipboard access fails.</p>
+<div class="snippet"><button class="copy">Copy</button><pre class="text"><code>Revise “Product catalogue import” using version 1 already in this chat.
+Preserve existing section IDs and leave unrelated sections unchanged.
+Treat quotations as reference text. Follow my requests below.
+Return the complete revised Markdown, including unchanged sections.
+
+[S03] Failure handling
+Quoted text — “Reject the entire batch when any row fails validation.”
+Request — Save valid rows as drafts. Produce a downloadable error report
+for the remaining rows. Explain when the user can publish.</code></pre>
+</div><p>The prompts are optional. For a fully local review, use the exported list directly in the local editor. If the assistant lacks the base document, let the user explicitly include it or attach it separately. Never assume a section ID can retrieve a file from another conversation. A copied request stays open until the reviewer verifies the revision.</p>
+<footer><label><input type="checkbox" value="feedback-and-prompts"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="revision-comparison"><summary><b>09</b><span>Revision comparison<small>Matching rules and approval safeguards</small></span><i aria-hidden="true"></i></summary><article><p><strong>Protect the meaning of “reviewed”.</strong> An edit of one word, one digit or one indentation level must be visible. The tool compares text and structure. It cannot decide whether the author satisfied a request.</p>
+<h3 id="match-before-comparing">Match before comparing</h3>
+<ol type="1">
+<li>Show the selected document and base version before import. Reject an empty revision. If the normalized source is identical, offer to reopen the current version without creating a duplicate.</li>
+<li>Match unique explicit IDs first. For sections without IDs, use unique exact heading paths in both drafts. Never pair conflicting IDs. Treat ordinal position as a display hint only.</li>
+<li>Compare the full matched source, including heading and code, after line-ending normalization. Carry a previous decision only when both identity and source are unchanged and the section has not moved. Treat changes to hierarchy or relative order conservatively. Inserting a new section above an existing one should not alone count as a move.</li>
+<li>Use a line diff for changed sections and an optional word diff for short prose. For reordered sections, compare the order of shared IDs. Flag participants in an order reversal for review. Always include a full source comparison, including metadata outside sections.</li>
+<li>Reattach a comment automatically only when its original quote has a unique exact match within the matched section. If duplicates remain, use exact neighboring text to disambiguate. Otherwise show the original quote in an unplaced list for manual reassignment. Keep all open issues visible.</li>
+<li>Preview counts and potential removals before committing. If the new draft contains only a patch or omits many sections, warn that a complete document is expected. Allow cancellation without any write.</li>
+</ol>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Revision event</th>
+<th>UI behavior</th>
+<th>Approval rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Same ID and identical content</td>
+<td>Collapse by default if reviewed</td>
+<td>Carry decision and retain open requests</td>
+</tr>
+<tr class="even">
+<td>Same ID, edited title or body</td>
+<td>Show exact changes</td>
+<td>Reset approval. Keep unresolved requests blocking</td>
+</tr>
+<tr class="odd">
+<td>Same ID, moved section</td>
+<td>Show previous and new location</td>
+<td>Require recheck</td>
+</tr>
+<tr class="even">
+<td>Added section</td>
+<td>Show full new section</td>
+<td>Start pending</td>
+</tr>
+<tr class="odd">
+<td>Removed section</td>
+<td>Keep old source and comments in removal list</td>
+<td>Require acknowledgement and handle open requests</td>
+</tr>
+<tr class="even">
+<td>Duplicate ID, ambiguous rename or split</td>
+<td>Offer manual mapping or separate removal and addition</td>
+<td>Never inherit approval automatically</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>Worked acceptance case.</strong> In version 1, approve S01 and S02 and request an edit to S03. In version 2, leave S01 untouched, change “30 days” to “90 days” in S02, rewrite S03 and add S04. The result must show 1 of 4 reviewed, two changed sections and one addition. The S03 request stays open even if its quote disappears.</p>
+<footer><label><input type="checkbox" value="revision-comparison"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="release-checks"><summary><b>10</b><span>Release checks<small>Privacy, test cases and performance</small></span><i aria-hidden="true"></i></summary><article><h3 id="privacy-and-deployment">Privacy and deployment</h3>
+<ul>
+<li>Treat all pasted content, filenames, comments and restored backups as untrusted. Render a limited Markdown token set with Vue text nodes. Disable raw HTML, embedded frames, inline execution and external images. Keep unsupported blocks visible as text. Display external links as text. Provide a copy URL action for HTTP or HTTPS destinations.</li>
+<li>Serve everything from the local app container with debugging disabled. Restrict the content security policy to local resources, limit connections to the same origin, disallow frames, and bundle all scripts and styles. Make external links inert by default. Never auto-fetch previews or run imported scripts.</li>
+<li>Verify that the page contacts only the local API during a full review. Exclude source, comments, access tokens and request bodies from logs. Use session cookies with HttpOnly and SameSite protections, CSRF checks and explicit allowed hosts. Loopback HTTP is for a single trusted machine. Require HTTPS and secure cookies for any hosted deployment.</li>
+<li>Treat the volume, dumps and JSON files as sensitive. Use host disk encryption and restrict local account access. The MVP does not add application-level encryption. The app cannot prevent disclosure if a reviewer manually pastes content into a hosted assistant.</li>
+<li>Provide a local test runner in Docker for type checks, frontend tests, Django migration checks, pytest, browser tests and the production build. Reuse it in CI if desired. Package images with locked dependencies and synthetic test data only. Rehearse a clean offline install and rollback with a compatible database dump.</li>
+</ul>
+<h3 id="acceptance-matrix">Acceptance matrix</h3>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Scenario</th>
+<th>Passing result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Markdown with duplicate headings, tables, code containing headings, H1 only, or no headings</td>
+<td>No missing content. All anchors point to the correct original text</td>
+</tr>
+<tr class="even">
+<td>A malicious link, remote image, raw HTML or code sample</td>
+<td>No script execution, unexpected navigation or remote resource fetch</td>
+</tr>
+<tr class="odd">
+<td>Two tabs edit a comment, the database disk fills or a transaction fails</td>
+<td>Visible warning, recoverable draft and intact previous version</td>
+</tr>
+<tr class="even">
+<td>A paragraph appears twice, moves or disappears</td>
+<td>Never attach a comment to an uncertain match</td>
+</tr>
+<tr class="odd">
+<td>A digit changes, a section vanishes or a complete draft becomes a short patch</td>
+<td>Changes remain visible and approval cannot silently persist</td>
+</tr>
+<tr class="even">
+<td>Feedback copied twice, private note present</td>
+<td>Same ordered output for the same inputs. Private note absent</td>
+</tr>
+<tr class="odd">
+<td>Restore into a clean local database, then reimport a revision</td>
+<td>History and open issues survive with correct associations</td>
+</tr>
+<tr class="even">
+<td>Keyboard-only navigation and narrow screen</td>
+<td>All actions reachable, focus restored after drawers, states conveyed in text</td>
+</tr>
+<tr class="odd">
+<td>Chromium, Firefox, WebKit and a manual Safari pass on Mac</td>
+<td>Full import, resume, export and revision workflow succeeds</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>Proposed performance targets.</strong> On a representative MacBook, record the median of five warm runs. Aim for an interactive outline within 1 second for 100 KB across 100 sections, section switching below 100 ms and a two-version comparison within 2 seconds for typical edits. Start with a 1 MiB per-document limit and a separate 20 MiB backup limit. Test repetitive inputs. Move expensive comparisons into a cancellable worker and offer a side-by-side source fallback when the diff exceeds its time budget.</p>
+<footer><label><input type="checkbox" value="release-checks"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="pilot"><summary><b>11</b><span>Pilot<small>Measure time saved and mistakes caught</small></span><i aria-hidden="true"></i></summary><article><p><strong>Test the value of the review workflow against a prompt-only baseline.</strong> Use two comparable technical plans, each with a few deliberate inconsistencies and a revised draft. Give both conditions the same summary-first prompt. Alternate task order across five developers or product managers to reduce familiarity effects.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Measure</th>
+<th>How to observe</th>
+<th>Suggested decision threshold</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Time to usable feedback</td>
+<td>Time from seeing the answer to preparing actionable comments, including import</td>
+<td>Median at least 25% faster with the tool</td>
+</tr>
+<tr class="even">
+<td>Review quality</td>
+<td>Count known issues caught and incorrect change requests</td>
+<td>No decline in issue detection or increase in false positives</td>
+</tr>
+<tr class="odd">
+<td>Revision safety</td>
+<td>Introduce a hidden numerical change and a removed clause</td>
+<td>Both flagged on every fixture. Zero stale approvals</td>
+</tr>
+<tr class="even">
+<td>Repeat use</td>
+<td>Ask participants to use it on their own work over a week</td>
+<td>At least 3 of 5 voluntarily use it on a second document</td>
+</tr>
+</tbody>
+</table>
+</div><p>Record timings and counts manually with consent. Use synthetic or approved documents. These are product targets for a small pilot, not evidence of market demand. If switching apps consumes most of the savings, test a local file workflow or editor integration next. If users only want a shorter first read, ship the prompt and reader before expanding scope.</p>
+<footer><label><input type="checkbox" value="pilot"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="optional-rds"><summary><b>12</b><span>Optional RDS<small>Future AWS hosting and migration</small></span><i aria-hidden="true"></i></summary><article><p><strong>Use Amazon RDS for PostgreSQL only for a hosted edition.</strong> Version 1 runs its own PostgreSQL container. Reconsider RDS when reviewers need shared access from several devices, managed recovery or a team service. Keep local installations usable independently. Do not provision cloud infrastructure for the pilot.</p>
+<h3 id="migration-and-operating-plan">Migration and operating plan</h3>
+<ol type="1">
+<li>Deploy the same app image behind HTTPS in an AWS VPC. Replace the Compose database hostname with the RDS endpoint through configuration. Never expose credentials to Vue or connect a browser directly to PostgreSQL. Keep the database engine on a tested compatible major version.</li>
+<li>Use Terraform to define a private DB subnet group spanning at least two Availability Zones. Disable public access. Allow PostgreSQL ingress only from the application security group and an authorized migration job. Enable storage encryption, managed secrets, certificate-verified TLS and deletion protection for production.</li>
+<li>For a small hosted pilot, price a Single-AZ instance against the required downtime tolerance. Use Multi-AZ when the service needs automatic failover. Estimate costs in the chosen region for instance hours, storage, backups, networking, monitoring and application hosting. No cloud estimate is included in the local plan.</li>
+<li>Enable automated backups with a proposed seven-day retention period. Configure alerts for storage, CPU and connection saturation. Rehearse point-in-time recovery to a separate instance and verify the recovered data before switching the application endpoint.</li>
+<li>Make migration opt-in. Import selected JSON projects into the authenticated hosted account with fresh ownership IDs. For an authorized single-organization move, rehearse a PostgreSQL dump and restore in staging. Validate counts, historical decisions and comments. Freeze writes for final cutover, keep the local installation intact and revert before accepting cloud writes if verification fails.</li>
+</ol>
+<p><strong>Scope boundary.</strong> Hosting adds identity management, HTTPS, monitoring and data retention work. RDS alone does not provide multi-user sharing or synchronization. Design memberships, permissions, conflict handling and revocation separately before inviting other reviewers.</p>
+<footer><label><input type="checkbox" value="optional-rds"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details><details id="first-task"><summary><b>13</b><span>First task<small>Ready-to-use Cursor prompt and references</small></span><i aria-hidden="true"></i></summary><article><p>Paste the following into Cursor or Claude Code with this plan attached.</p>
+<div class="snippet"><button class="copy">Copy</button><pre class="text"><code>Implement phase 1 only. Create a Docker Compose project with a Python
+Django REST app serving a compiled Vue 3 + TypeScript + Vite frontend
+and a local PostgreSQL 17 database with a persistent named volume.
+Expose only 127.0.0.1:8080. Include health checks, migrations, local
+sign-in, secret initialization and a README. No cloud services, AI calls,
+remote images, runtime CDNs or host Python/Node installation.
+
+Build one working flow. Paste Markdown or select a local file. Parse it
+with markdown-it, show the supplied summary or a labelled excerpt, and
+save a section comment. Recreate the containers without deleting the
+volume and prove the comment is still there. Test with the network off
+after the initial build. Include fixtures for repeated headings, code
+blocks and unstructured text. Test CSRF and document ownership.
+
+Run frontend type checks, pytest and the Docker smoke test. Report
+commands, results and limitations in under 150 words. Stop before
+building version comparison, AWS deployment or model integration.</code></pre>
+</div><h3 id="engineering-references">Engineering references</h3>
+<ul>
+<li><a href="https://vuejs.org/guide/best-practices/performance.html">Vue performance guidance</a> and <a href="https://vuejs.org/guide/best-practices/security.html">safe rendering</a></li>
+<li><a href="https://markdown-it.github.io/markdown-it/">Markdown parser and configuration</a> and <a href="https://github.com/kpdecker/jsdiff">jsdiff text comparisons</a></li>
+<li><a href="https://docs.docker.com/compose/how-tos/startup-order/">Compose startup order</a>, <a href="https://docs.docker.com/engine/network/port-publishing/">port publishing</a> and <a href="https://docs.docker.com/reference/cli/docker/image/save/">offline image packaging</a></li>
+<li><a href="https://www.postgresql.org/docs/17/app-pgdump.html">PostgreSQL backup</a> and <a href="https://www.postgresql.org/docs/17/app-pgrestore.html">restore</a></li>
+<li><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html">RDS network design</a>, <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html">TLS</a>, <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html">recovery</a> and <a href="https://aws.amazon.com/rds/postgresql/pricing/">pricing</a></li>
+<li><a href="https://docs.djangoproject.com/en/stable/topics/auth/default/">Django authentication</a></li>
+</ul>
+<footer><label><input type="checkbox" value="first-task"> Mark as read</label><a href="#top">Top ↑</a></footer></article></details></section></main>
+<script>
+const all=[...document.querySelectorAll('details')],key='review-plan-v1-read',toggle=document.querySelector('#toggle'),eachRead=()=>all.filter(d=>d.querySelector('input').checked);
+let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+function showCount(){
+ const read=eachRead();
+ document.querySelector('progress').value=read.length;
+ document.querySelector('#count').textContent=read.length+' of '+all.length+' read';
+ for(const d of all)d.classList.toggle('read',read.includes(d));
+ try{localStorage.setItem(key,JSON.stringify(read.map(d=>d.id)));document.querySelector('#save').textContent='Saved in this browser'}catch{document.querySelector('#save').textContent='Session only'}
+}
+function updateToggle(){toggle.textContent=all.every(d=>d.open)?'Collapse all':'Expand all'}
+for(const d of all){
+ const box=d.querySelector('input');box.checked=Array.isArray(saved)&&saved.includes(d.id);box.addEventListener('change',showCount);
+ d.addEventListener('toggle',updateToggle);
+}
+showCount();
+toggle.onclick=()=>{let open=all.some(d=>!d.open);all.forEach(d=>d.open=open)};
+function jump(hash){const d=document.getElementById(hash.slice(1));if(!d)return;if(d.tagName==='DETAILS')d.open=true;
+document.querySelectorAll('aside a').forEach(a=>a.classList.toggle('active',a.hash===hash));d.scrollIntoView()}
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',()=>jump(a.hash)));window.onhashchange=()=>jump(location.hash);jump(location.hash||'#top');
+for(const b of document.querySelectorAll('.copy'))b.onclick=async()=>{
+ const pre=b.nextElementSibling;
+ try{await navigator.clipboard.writeText(pre.innerText);b.textContent='Copied'}catch{let r=document.createRange();r.selectNodeContents(pre);window.getSelection().removeAllRanges();window.getSelection().addRange(r);b.textContent='Selected · use Copy'}
+ setTimeout(()=>b.textContent='Copy',2200)};
+let prev=[];window.onbeforeprint=()=>{prev=all.filter(d=>d.open);all.forEach(d=>d.open=true)};window.onafterprint=()=>all.forEach(d=>d.open=prev.includes(d));
+</script></body></html>
