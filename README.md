@@ -1,8 +1,24 @@
 # MD Reader
 
-**Version 1.1.0** · [Reader controls and line coverage](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
+**Version 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
 
-Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
+MD Reader is an open-source Markdown review app that runs on your computer. Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
+
+## Quick start
+
+Install Git, Docker with Compose, and OpenSSL. Start Docker and run these commands in a POSIX shell. The first build needs internet access. Python, Node and PostgreSQL run in containers.
+
+```sh
+git clone https://github.com/mfarid/mdreader.git
+cd mdreader
+./scripts/init-local.sh
+docker compose up --build --wait
+docker compose exec app python manage.py create_local_user
+```
+
+Choose a local username and password, then open [MD Reader](http://127.0.0.1:8080/). Select **Try example** to start a review. Public registration is disabled. Keep the generated `.env` file private and preserve it for restarts.
+
+## Find and read documents
 
 Search **Recent documents** by title or select **Include document text**. In the reader, toggle **Outline** and **Comments** independently, or use **Focus** to hide both. Select a red comment icon to inspect open requests. Progress counts nonblank source lines, with overlaps between reviewed and commented lines counted once.
 
@@ -24,21 +40,11 @@ Search **Recent documents** by title or select **Include document text**. In the
 
 Reopen a document to resume the saved section and filter. If a save conflicts with another tab, download unsaved drafts before reloading. Restore those drafts by copying text from the downloaded file. The separate JSON project backup below includes drafts already saved on the server.
 
-## First launch
+## Offline installation
 
-For an offline Mac, copy the archive for its processor and the matching .sha256 file from `releases/`. Follow [the offline guide](docs/offline.md). Each archive contains the application, PostgreSQL, Compose configuration and local scripts. Keep your .env, documents and backups private.
+For an offline Mac, [build the archives](#packaging-and-release) on a connected machine. Copy the archive for the Mac's processor and its matching `.sha256` file from the generated `releases/` directory. Follow [the offline guide](docs/offline.md). Keep your documents and backups private.
 
-### Building from source
-
-Start Docker Desktop with Compose. Run these commands in the project directory. The first build needs internet access. The Mac shell uses OpenSSL. Runtime dependencies stay in containers.
-
-```sh
-./scripts/init-local.sh
-docker compose up --build --wait
-docker compose exec app python manage.py create_local_user
-```
-
-Choose a local username and password. Open [MD Reader](http://127.0.0.1:8080/). Public registration is disabled. To change a password, run `docker compose exec app python manage.py changepassword USERNAME`.
+To change a local password, run `docker compose exec app python manage.py changepassword USERNAME`.
 
 ## Backups and upgrades
 
@@ -84,3 +90,13 @@ Run `./scripts/package.sh` on a connected build machine with Docker Buildx and b
 Run `./scripts/test.sh --release` to build the test and runtime images, run the smoke and upgrade drills, regenerate the archives and test fresh installs in Docker with Chromium, Firefox and WebKit. The upgrade drill expects the previous local image `mdreader:1.0.0`. For an existing archive with the test runner built, use `./scripts/check-package.sh mdreader-1.1.0-arm64.tar.gz` or its amd64 equivalent. An optional list of engines limits the run. The temporary test configuration removes published ports and attaches both services and the browser to a single internal network. It never needs the live review database.
 
 For a host performance check, run `REVIEW_PERF=1 ./scripts/browser-check.sh` with Chrome and the locked Playwright package available to Node. See the [release record](docs/release-1.1.0.md) for the results and remaining physical device checks.
+
+## Contributing
+
+Issues and pull requests are welcome. Use synthetic examples when reporting bugs. Keep credentials, private documents and backups out of issues, screenshots and commits. Run `./scripts/test.sh` before submitting code changes.
+
+## License
+
+MD Reader is available under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.
+
+Project contact is [farid.iflex@gmail.com](mailto:farid.iflex@gmail.com).
