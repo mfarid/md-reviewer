@@ -1,8 +1,10 @@
 # MD Reader
 
-**Version 1.0.0** · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.0.0.md) · [Review plan](review-tool-plan.md)
+**Version 1.1.0** · [Reader controls and line coverage](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
 
 Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
+
+Search **Recent documents** by title or select **Include document text**. In the reader, toggle **Outline** and **Comments** independently, or use **Focus** to hide both. Select a red comment icon to inspect open requests. Progress counts nonblank source lines, with overlaps between reviewed and commented lines counted once.
 
 ## Review and submit feedback
 
@@ -10,7 +12,7 @@ Read Markdown, collect change requests, copy feedback and compare revisions with
 2. Use the outline to search and filter. Choose **Comment** for the whole section or the speech bubble beside a paragraph for a quote. Select **Change request** or **Private note**. **Draft saved** means you can resume later. Press **Save comment** or Cmd/Ctrl+Enter to include a request in feedback.
 3. Choose **Preview feedback** at any time. Inspect the exact Markdown and use **Copy feedback** or **Download Markdown**. Only open change requests appear. The full original is optional. Paste the result into a local editor or a chat of your choice. If you use a hosted service, anything you paste leaves your Mac. Nothing is sent automatically.
 4. Choose **Add revision** to edit a copy, paste the full revised Markdown, or import a file. Use **Preview revision** for a change report before saving. The local editor autosaves separately. Pasted and imported revisions stay temporary until you save the version. Canceling an import leaves your autosaved copy in place.
-5. Inspect the changes, then choose **Save version**. New revisions open on changed, added or moved sections when present. Use **Show all sections** to bring back the entire outline. **View changes** opens a section diff, and **Compare versions** includes the entire source. **History & backup** compares any older version against the current one.
+5. Inspect the changes, then choose **Save version**. New revisions open on changed, added or moved sections when present. Use **Show all sections** to bring back the entire outline. **View changes** opens a section diff, and **Compare versions** includes the entire source. Use **Original version**, **Previous version** or the **From** and **To** selectors to compare any two saved versions. **History & backup** also compares any older version against the current one.
 6. A change request revokes approval. Resolving the last request leaves the section pending. Check **Unplaced** for earlier comments that need manual reassignment or resolution. Under **Removals & title**, inspect previous text and comments and acknowledge each deletion or title change. **Mark review complete** becomes available once all sections are approved, all requests resolved and all review items acknowledged. Copying feedback never resolves a request.
 
 ## How revision comparison works
@@ -48,7 +50,7 @@ dump=$(./scripts/backup.sh "$HOME/MDReaderBackups")
 ./scripts/restore-test.sh "$dump"
 ```
 
-Back up before upgrades and after important reviews. Keep the previous image and a matching dump for rollback. For upgrades from an earlier release, save open comments first, build with `docker compose build app`, rehearse the new image with the restore drill, then run `docker compose up --no-build --pull never --wait` and refresh the page. Comments from 0.1 become change requests. Choose **Make private** to exclude one from feedback. Version 1.0 accepts earlier JSON backups. It leaves existing decisions in place and calculates approval carryover on new revisions. Keep PostgreSQL major upgrades separate.
+Back up before upgrades and after important reviews. Keep the previous image and a matching dump for rollback. For upgrades from an earlier release, save open comments first, build with `docker compose build app`, rehearse the new image with the restore drill, then run `docker compose up --no-build --pull never --wait` and refresh the page. Comments from 0.1 become change requests. Choose **Make private** to exclude one from feedback. Version 1.1 accepts earlier JSON backups. It leaves existing decisions in place and calculates approval carryover on new revisions. Keep PostgreSQL major upgrades separate.
 
 ## Stop and resume offline
 
@@ -79,6 +81,6 @@ Optional browser verification uses local Node, Playwright and Chrome. Run `./scr
 
 Run `./scripts/package.sh` on a connected build machine with Docker Buildx and both Linux architectures available. It writes a separate archive and checksum per architecture to `releases/`. Distribute the expected SHA-256 through a trusted channel. Keep previous releases in separate folders.
 
-Run `./scripts/test.sh --release` to build the test and runtime images, run the smoke and upgrade drills, regenerate the archives and test fresh installs in Docker with Chromium, Firefox and WebKit. The upgrade drill expects the previous local image `mdreader:0.4.0`. For an existing archive with the test runner built, use `./scripts/check-package.sh mdreader-1.0.0-arm64.tar.gz` or its amd64 equivalent. An optional list of engines limits the run. The temporary test configuration removes published ports and attaches both services and the browser to a single internal network. It never needs the live review database.
+Run `./scripts/test.sh --release` to build the test and runtime images, run the smoke and upgrade drills, regenerate the archives and test fresh installs in Docker with Chromium, Firefox and WebKit. The upgrade drill expects the previous local image `mdreader:1.0.0`. For an existing archive with the test runner built, use `./scripts/check-package.sh mdreader-1.1.0-arm64.tar.gz` or its amd64 equivalent. An optional list of engines limits the run. The temporary test configuration removes published ports and attaches both services and the browser to a single internal network. It never needs the live review database.
 
-For a host performance check, run `REVIEW_PERF=1 ./scripts/browser-check.sh` with Chrome and the locked Playwright package available to Node. See the [release record](docs/release-1.0.0.md) for the results and remaining physical device checks.
+For a host performance check, run `REVIEW_PERF=1 ./scripts/browser-check.sh` with Chrome and the locked Playwright package available to Node. See the [release record](docs/release-1.1.0.md) for the results and remaining physical device checks.

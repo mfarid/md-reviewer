@@ -7,7 +7,7 @@ Use the **arm64** archive on Apple Silicon or **amd64** on Intel. Start Docker D
 Check the archive against its separately trusted checksum before extracting. Use the downloaded filename in place of the example below. Choose a permanent local folder on encrypted storage.
 
 ```sh
-archive=mdreader-1.0.0-arm64.tar.gz
+archive=mdreader-1.1.0-arm64.tar.gz
 shasum -a 256 -c "$archive.sha256" &&
 tar -xzf "$archive" &&
 cd "${archive%.tar.gz}" &&

@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import type { Comment, Section, Kind } from './api'
 
-const props = defineProps<{ comments: Comment[]; busy: boolean; sections?: Section[] }>()
+const props = defineProps<{ comments: Comment[]; busy: boolean; highlighted?: string[]; sections?: Section[] }>()
 const emit = defineEmits<{
   edit: [id: string, changes: { body?: string; resolved?: boolean; kind?: Kind; section_id?: string }]
 }>()
@@ -17,7 +17,8 @@ function edit(c: Comment) {
 }
 </script>
 <template>
-  <div v-for="c in comments" :key="c.id" class="note">
+  <div v-for="c in comments" :key="c.id" class="note" :class="{ highlighted: highlighted?.includes(c.id) }"
+    :data-comment="c.id" tabindex="-1">
     <div class="row">
       <strong>{{ c.kind === 'note' ? 'Private note' : 'Change request' }}</strong>
       <small>{{ c.resolved ? 'Resolved' : 'Open' }}</small>

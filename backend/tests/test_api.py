@@ -331,3 +331,48 @@ def test_legacy_backup_and_revise_after_restore(client):
     updated = revise(client, restored, Path("/fixtures/verify-v2.md").read_text())
     assert updated.json()["sections"][0]["state"] == "reviewed"
     assert updated.json()["comparison"]["sections"][0]["inherited"] is True
+
+
+def test_search_private_current_sources(client, django_user_model):
+    created = post(client, DOCS, payload())
+    doc = created.json()
+    search = DOCS + "search/"
+    assert post(client, search, {"query": "dEsIgN"}).json() == [doc["id"]]
+    assert post(client, search, {"query": "   "}).status_code == 400
+    assert post(client, search, {"query": "a" * 201}).status_code == 400
+    update = dict(source="New content", sections=[dict(start=0, end=1)],
+                  token=doc["token"], request_id=str(uuid.uuid4()), base=doc["version"])
+    result = post(client, DOCS + doc["id"] + "/versions/", update, HTTP_IF_MATCH=created["ETag"])
+    assert result.status_code == 201
+    assert post(client, search, {"query": "Design"}).json() == []
+    assert post(client, search, {"query": "CONTENT"}).json() == [doc["id"]]
+    client.force_login(django_user_model.objects.create_user("other"))
+    assert post(client, search, {"query": "content"}).json() == []
+
+
+def test_coverage_counts_unique_nonblank_lines(client):
+    data = dict(source="# Plan\r\n## A\r\nFirst\r\ncontinued\r\n \r\n## B\r\nLast",
+                sections=[dict(start=1, end=5), dict(start=5, end=7)], request_id=str(uuid.uuid4()))
+    response = post(client, DOCS, data)
+    doc = response.json()
+
+    def verify(reviewed, commented, covered):
+        expected = dict(total=5, reviewed=reviewed, commented=commented, covered=covered)
+        assert response.json()["coverage"] == expected
+        assert client.get(DOCS).json()[0]["coverage"] == expected
+
+    verify(0, 0, 0)
+    decision = endpoint(doc, 0).replace("comments/", "decision/")
+    response = client.patch(decision, {"state": "reviewed"}, content_type="application/json",
+                            HTTP_IF_MATCH=response["ETag"])
+    verify(3, 0, 3)
+    for line in [2, 2, None]:
+        response = post(client, endpoint(doc, 0), dict(body="note", kind="note", line=line,
+                        request_id=str(uuid.uuid4())), HTTP_IF_MATCH=response["ETag"])
+        verify(3, 2, 3)
+    response = post(client, endpoint(doc, 1), dict(body="change", line=6, request_id=str(uuid.uuid4())),
+                    HTTP_IF_MATCH=response["ETag"])
+    verify(3, 3, 4)
+    response = post(client, endpoint(doc, 0), dict(body="change", line=2, request_id=str(uuid.uuid4())),
+                    HTTP_IF_MATCH=response["ETag"])
+    verify(0, 3, 3)

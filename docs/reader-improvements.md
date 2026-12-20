@@ -1,31 +1,43 @@
-# MD Reader 1.1 proposed improvements
+# Reading and reviewing in MD Reader 1.1
 
-These are design proposals for discussion. The current release is 1.0.0.
+## Find documents
 
-## Review status
+On **Documents**, type part of a title above **Recent documents**. Select **Include document text** to search the latest Markdown as well. The search ignores case and keeps recent matches first. It only searches the signed-in account's documents. Comments, drafts and older versions stay out of the results. Use the **×** to clear the search.
 
-Show a green check for Reviewed, an amber exclamation mark for Changes requested and a grey empty circle for Pending. Use the same symbols in the outline and beside section headings. Retain text labels and update them with the existing review decisions.
+## Review status and comments
 
-## Reading space and comments
+A green check marks a reviewed section. An amber exclamation mark signals an open change request. An empty circle means pending. These appear in the outline and beside each section heading. The labels remain visible in the outline and next to the decision button.
 
-Allow the outline and comments panels to collapse independently. Keep both toggles accessible, expand the reading area and preserve reading position, filters and drafts. On narrow screens, open one panel at a time. Remember the preferred layout and let a focus mode toggle hide both panels and restore the previous layout.
+Use the speech bubble on a paragraph or **Comment** beside the heading. The icon stays visible when comments are hidden. A red bubble indicates an open request, blue indicates a private note with no open requests, and green means every comment at that location has been resolved. A number means multiple comments share the location.
 
-When comments are hidden, show a red comment icon beside each paragraph with an open request. Use a count for multiple requests. Show section-wide comments by the heading. Use distinct indicators for private notes and resolved comments. Clicking an indicator opens the comments panel at the relevant comments. Opening or closing a panel must leave any draft and its original paragraph intact.
+Select an icon to open the comments panel and highlight the matching comments. If your unfinished draft belongs elsewhere, save or clear the draft before writing at a new location. Looking up a different comment preserves the existing draft's quote.
 
-## Home page search
+## Adjust the reading area
 
-Add a clearable search box above Recent documents. Search the signed-in reviewer's document titles and optionally the current Markdown text. Match partial words regardless of case, show a result count and keep the most recently updated matches first. Clearing the query restores the list. Keep search local and exclude previous versions and comments by default.
+Use the toolbar to toggle either panel. The **×** in a panel closes it. Desktop panel preferences are saved in this browser when local storage is available. **Focus** temporarily hides both panels and **Restore panels** returns to the previous layout. On smaller screens, panels open one at a time over the document. Use Escape to dismiss one.
 
-## Progress by source line
+| Action | Keyboard shortcut |
+|---|---|
+| Toggle outline | Alt + Shift + O |
+| Toggle comments in reading view | Alt + Shift + C |
+| Toggle desktop focus mode | Alt + Shift + F |
 
-Show a compact progress summary beside each home page result and a labelled breakdown in the reader. Count nonblank Markdown source lines in the current version's reviewable sections. Ignore screen wrapping, filters and collapsed panels.
+On Mac, use Option for Alt.
 
-- Reviewed is the share of lines in approved sections.
-- Commented is the share of distinct lines in paragraphs with at least one saved comment. Show section-wide and unplaced comments as separate counts because neither identifies a specific paragraph.
-- Coverage is the share of lines in either group. Count a line only once even when it has several comments or is already reviewed. A private note or resolved comment can count toward discussion without granting approval.
+## Understand line coverage
 
-For a document with 100 eligible lines, 60 reviewed lines and 15 commented lines, including five in reviewed sections, coverage is 70%. Review completion continues to require approval and resolution of all outstanding items. Recalculate after decisions, comments and revisions.
+The home page and reader show progress for the current saved version. Each nonblank Markdown source line within a reviewable section counts once. Wrapped text, blank lines and a standalone document title outside review sections do not inflate the total. Filters leave the counts unchanged.
 
-## Comparing an LLM revision today
+- **Reviewed** counts lines in approved sections.
+- **Commented** counts lines in paragraphs with saved comments, including private notes and resolved comments. Section-wide and unplaced comments have separate counts because they have no specific paragraph.
+- **Covered** counts lines in either group once. With 100 eligible lines, 60 reviewed and 15 commented, including five in reviewed sections, coverage is 70%.
 
-Export requests through Preview feedback and send them manually to the chosen assistant. Ask for the complete updated Markdown. In the same document, choose Add revision, paste or import the full response, then choose Preview revision and Save version. Compare versions shows the previous version against the current one. History & backup lets the reviewer choose the original or any earlier version against the current one. Nonconsecutive versions support a full-source diff. The detailed section report applies to consecutive revisions. The reviewer verifies and resolves requests.
+Even with full coverage, use the section decisions, outstanding requests and removal acknowledgements to determine whether the review is complete.
+
+## Compare a revision from an LLM
+
+1. Use **Preview feedback** and send the exported requests manually to your chosen assistant. Request the entire revised Markdown.
+2. Use **Add revision** in the same document. Paste the response or import a file. Choose **Preview revision** before **Save version**.
+3. Select **Compare versions** for the latest changes. **Original version** compares v1 with the current version. **Previous version** returns to the most recent pair.
+4. To inspect older drafts, choose **From** and **To** and press **Compare selected**. For example, while reviewing v3, compare v1 with v2. The **Showing** label identifies the displayed pair. Viewing a comparison leaves the active version unchanged.
+5. Consecutive versions with a saved change report include section changes. Any chronological pair supports full-source comparison. Review the changes and resolve requests yourself.

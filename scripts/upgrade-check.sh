@@ -2,7 +2,7 @@
 # Source release rehearsal. Only the disposable projects use these overrides.
 set -eu
 cd "$(dirname "$0")/.."
-old=${1:-mdreader:0.4.0}
+old=${1:-mdreader:1.0.0}
 docker image inspect "$old" >/dev/null
 umask 077
 stage=$(mktemp -d)

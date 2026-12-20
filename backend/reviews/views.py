@@ -8,8 +8,8 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from . import backup, revisions, serializers, services
-from .models import Comment, Document, ReviewItem, Section
+from . import backup, coverage, revisions, serializers, services
+from .models import Comment, Document, ReviewItem, Section, Snapshot
 
 
 def ready(request):
@@ -47,6 +47,11 @@ def detail(doc, status=200, version_id=None):
         "version": version.id, "number": version.number, "source": version.source,
         "versions": list(doc.versions.values("id", "number", "title", "created_at", "complete")),
         "sections": serializers.SectionSerializer(sections, many=True).data,
+        "coverage": coverage.line_counts(
+            version.source,
+            ((s.start, s.end, s.reviewed) for s in sections),
+            (c.placed_line for s in sections for c in s.comments.all()),
+        ),
         "comparison": version.comparison or None,
         "items": serializers.ReviewItemSerializer(
             version.review_items.select_related("previous", "old_section").only(
@@ -66,10 +71,21 @@ def documents(request):
             section_count=Subquery(Section.objects.filter(snapshot=OuterRef("versions__id")).order_by().values("snapshot").annotate(n=Count("id")).values("n")),
             comment_count=Count("versions__comments", distinct=True),
         ).order_by("-updated_at")
+        coverage.attach_coverage(docs)
         return Response(serializers.ListSerializer(docs, many=True).data)
     data = validated(serializers.ImportSerializer, request.data)
     doc, created = services.create_document(request.user, data)
     return detail(doc, 201 if created else 200)
+
+
+@api_view(["POST"])
+def search(request):
+    # Keep search terms out of request URLs and return only the matching IDs.
+    query = validated(serializers.Search, request.data)["query"]
+    matches = Snapshot.objects.filter(
+        document__owner=request.user, number=F("document__active_number"), source__icontains=query,
+    )
+    return Response(list(matches.values_list("document_id", flat=True)))
 
 
 @api_view(["GET", "DELETE"])

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { ArrowRight, BookOpen, FileText, FileUp, LogOut, MessageSquare, Monitor, Plus, X } from '@lucide/vue'
+import { ArrowRight, BookOpen, FileText, FileUp, LogOut, Monitor, Plus, X } from '@lucide/vue'
 import { repository, csrf, type DocumentData, type Recent } from './api'
+import RecentDocuments from './RecentDocuments.vue'
 import Reader from './Reader.vue'
 import sample from './sample.md?raw'
 
@@ -134,20 +135,7 @@ onBeforeUnmount(() => {
           <button class="primary" :disabled="busy || !source.trim()">Open document <ArrowRight /></button>
         </div>
       </form>
-      <section class="recent">
-        <h2>Recent documents</h2>
-        <div v-if="!recent.length && !busy" class="empty">
-          <FileText :size="30" />
-          <strong>No documents yet</strong>
-          <p>Your documents and comments will be saved on this Mac.</p>
-        </div>
-        <button v-for="d in recent" :key="d.id" :disabled="busy" class="recent-item" @click="openDocument(d.id)">
-          <FileText /><span><strong>{{ d.title }}</strong>
-            <small>{{ d.section_count }} section{{ d.section_count === 1 ? '' : 's' }}
-              · {{ new Date(d.updated_at).toLocaleDateString() }}</small></span>
-          <span class="count"><MessageSquare :size="14" /> {{ d.comment_count }}</span>
-        </button>
-      </section>
+      <RecentDocuments :documents="recent" :busy="busy" @open="openDocument" />
     </div>
   </main>
 </template>

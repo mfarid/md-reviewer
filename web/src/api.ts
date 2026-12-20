@@ -1,7 +1,8 @@
 import { parseDocument } from './markdown'
 
+export interface Coverage { total: number; reviewed: number; commented: number; covered: number }
 interface Base { id: string; title: string }
-export interface Recent extends Base { section_count: number; comment_count: number; updated_at: string }
+export interface Recent extends Base { coverage: Coverage; section_count: number; comment_count: number; updated_at: string }
 export type Kind = 'request' | 'note'
 export type State = 'pending' | 'reviewed' | 'changes'
 export interface Match {
@@ -25,7 +26,7 @@ export interface Section {
 export interface Entry { text: string; key: string; line: number | null; kind: Kind }
 export interface Draft { editor?: string; comments: Record<number, Entry> }
 export interface DocumentData extends Base {
-  comparison: Comparison | null; items: ReviewItem[]
+  coverage: Coverage; comparison: Comparison | null; items: ReviewItem[]
   source: string; sections: Section[]; etag: string; version: string; active_version: string
   versions: (Base & { number: number; complete: boolean; created_at: string })[]
   number: number; draft: Partial<Draft>; token: number; complete: boolean; comment_count: number
@@ -63,6 +64,9 @@ const root = (d: DocumentData) => 'documents/' + d.id + '/'
 const ranges = (s: string) => parseDocument(s).sections.map(({ start, end }) => ({ start, end }))
 export const repository = {
   async list(): Promise<Recent[]> { return (await request('documents/')).json() },
+  async search(query: string): Promise<string[]> {
+    return (await request('documents/search/', { query })).json()
+  },
   get: (id: string) => snapshot('documents/' + id + '/'),
   create: (source: string, filename: string, request_id: string) =>
     snapshot('documents/', { request_id, source, filename, sections: ranges(source) }),

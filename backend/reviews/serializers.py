@@ -66,13 +66,18 @@ class SectionSerializer(serializers.ModelSerializer):
         fields = ["id", "label", "start", "end", "comments", "state"]
 
 
+class Search(serializers.Serializer):
+    query = serializers.CharField(max_length=200)
+
+
 class ListSerializer(serializers.ModelSerializer):
+    coverage = serializers.DictField(read_only=True)
     section_count = serializers.IntegerField()
     comment_count = serializers.IntegerField()
 
     class Meta:
         model = Document
-        fields = ["id", "title", "updated_at", "section_count", "comment_count", "active_number"]
+        fields = ["id", "title", "updated_at", "section_count", "comment_count", "active_number", "coverage"]
 
 
 class Position(serializers.Serializer):

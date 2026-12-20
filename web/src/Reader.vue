@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, CodeXml, List, MessageSquare, Plus, Send, X } from '@lucide/vue'
-import { repository, Stale, type DocumentData, type Entry, type State, type ReviewItem } from './api'
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, CodeXml, List, MessageSquare, Circle, CircleAlert, CircleCheck, Maximize2, Minimize2, GitCompare, Plus, Send, X } from '@lucide/vue'
+import { repository, Stale, type Comment, type DocumentData, type Entry, type State, type ReviewItem } from './api'
 import RevisionReport from './RevisionReport.vue'
 import ReviewItems from './ReviewItems.vue'
 import { changeName, hasChange, summary } from './compare'
 import { parseDocument } from './markdown'
 import { download, feedback, isRequest } from './feedback'
 import { useDraft } from './useDraft'
+import LineProgress from './LineProgress.vue'
+import CommentMarker from './CommentMarker.vue'
+import { usePanels } from './usePanels'
 import MarkdownBody from './MarkdownBody'
 import CommentList from './CommentList.vue'
 import FeedbackPreview from './FeedbackPreview.vue'
@@ -24,7 +27,19 @@ const filter = ref(doc.value.position.filter ?? 'all')
 const query = ref('')
 const sourceMode = ref(false)
 const expanded = ref(false)
-const outline = ref(false)
+const statusIcons = { reviewed: CircleCheck, changes: CircleAlert, pending: Circle }
+const highlightsByLine = computed(() => doc.value.sections.map(s => {
+  const grouped = new Map<number | null, Comment[]>()
+  for (const c of s.comments) {
+    const list = grouped.get(c.placed_line) ?? []
+    list.push(c)
+    grouped.set(c.placed_line, list)
+  }
+  return grouped
+}))
+const highlighted = ref<string[]>([])
+const draftWarning = ref(false)
+const sectionWide = computed(() => highlightsByLine.value.reduce((count, group) => count + (group.get(null)?.length ?? 0), 0))
 const field = ref<HTMLTextAreaElement>()
 const section = computed(() => doc.value.sections[index.value])
 const states: Record<State, string> = { pending: 'Pending', changes: 'Changes requested', reviewed: 'Reviewed' }
@@ -65,8 +80,13 @@ const quote = computed(() => {
 const error = ref('')
 const busy = ref(false)
 const dialog = ref<HTMLDialogElement>()
+const { outline, comments, overlay, narrow, focusing, toggle, focusMode } = usePanels(sourceMode, dialog)
 const panel = ref('')
 const historical = shallowRef<DocumentData>()
+const compared = shallowRef<DocumentData>()
+const fromVersion = ref(Math.max(1, doc.value.number - 1))
+const toVersion = ref(doc.value.number)
+const pickerChanged = computed(() => fromVersion.value !== historical.value?.number || toVersion.value !== compared.value?.number)
 const revisionId = ref(crypto.randomUUID())
 watch(() => draft.editor, () => { revisionId.value = crypto.randomUUID() })
 watch([unsaved, busy], () => { dirty.value = unsaved.value || busy.value })
@@ -79,12 +99,16 @@ watch([index, filter], ([i, f]) => {
   })
 })
 function setDraft(change: Partial<Entry>) {
+  if (change.text === '' || change.line !== undefined) draftWarning.value = false
   draft.comments[index.value] = { ...entry.value, ...change, key: crypto.randomUUID() }
 }
 function select(i: number, jump = true) {
   if (busy.value) return
   index.value = i
-  outline.value = sourceMode.value = false
+  overlay.value = undefined
+  sourceMode.value = false
+  highlighted.value = []
+  draftWarning.value = false
   if (jump) nextTick(() => {
     const heading = document.getElementById('section-' + i)
     heading?.focus({ preventScroll: true })
@@ -94,8 +118,17 @@ function select(i: number, jump = true) {
 }
 function annotate(i: number, line: number | null) {
   select(i, false)
-  setDraft({ line })
-  nextTick(() => field.value?.focus())
+  if (!comments.value) toggle('comments', true)
+  const matches = highlightsByLine.value[i].get(line) ?? []
+  highlighted.value = matches.map(c => c.id)
+  // Looking up another thread must never move a draft to a different quote.
+  draftWarning.value = Boolean(entry.value.text.trim() && entry.value.line !== line)
+  if (!draftWarning.value && entry.value.line !== line) setDraft({ line })
+  nextTick(() => {
+    const target = document.querySelector<HTMLElement>('.comments .highlighted') ?? field.value
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+  })
 }
 function nextPending() {
   const n = doc.value.sections.length
@@ -110,7 +143,8 @@ function nextPending() {
 }
 function open(name: string) {
   panel.value = name
-  dialog.value?.showModal()
+  if (!dialog.value?.open) dialog.value?.showModal()
+  if (dialog.value) dialog.value.scrollTop = 0
 }
 async function run(task: () => Promise<void>) {
   if (busy.value) return
@@ -129,6 +163,7 @@ function save() {
   run(async () => {
     const updated = await repository.comment(doc.value, section.value.id, entry.value)
     submitted(i, updated)
+    draftWarning.value = false
     doc.value = updated
   })
 }
@@ -152,9 +187,18 @@ function commit(source: string) {
 function acknowledge(item: ReviewItem) {
   run(async () => { doc.value = await repository.acknowledge(doc.value, item) })
 }
-function compare(id: string, initial?: number) {
+function compare(from: number, to = doc.value.number, initial?: number) {
+  if (from >= to || from < 1 || to > doc.value.number) return
+  const fromDialog = dialog.value?.open
   run(async () => {
-    historical.value = await repository.version(doc.value, id)
+    const load = (n: number) => n === doc.value.number
+      ? doc.value : repository.version(doc.value, doc.value.versions[n - 1].id)
+    const [older, newer] = await Promise.all([load(from), load(to)])
+    if (fromDialog && !dialog.value?.open) return
+    historical.value = older
+    compared.value = newer
+    fromVersion.value = from
+    toVersion.value = to
     initialDiff.value = initial
     open('Compare versions')
   })
@@ -180,23 +224,38 @@ function reload() {
 
 <template>
   <main class="reader">
-    <div class="toolbar actions">
+    <div class="toolbar actions" :inert="!!overlay">
       <a href="#"><ArrowLeft /> Documents</a>
-      <button class="quiet mobile" @click="outline = !outline" :aria-expanded="outline"><List /> Outline</button>
+      <button id="outline-toggle" class="quiet" @click="toggle('outline')" :aria-expanded="outline"
+        title="Toggle outline (Alt+Shift+O)" aria-controls="reader-outline"><List /> Outline</button>
+      <button v-if="!sourceMode" id="comments-toggle" class="quiet" @click="toggle('comments')" :aria-expanded="comments"
+        title="Toggle comments (Alt+Shift+C)" aria-controls="reader-comments">
+        <MessageSquare /> Comments <span class="badge">{{ section.comments.length }}</span>
+      </button>
+      <button v-if="!narrow && !sourceMode" class="quiet" @click="focusMode" title="Toggle focus mode (Alt+Shift+F)"
+        :aria-pressed="!outline && !comments">
+        <component :is="focusing ? Minimize2 : Maximize2" />{{ !outline && !comments ? 'Restore panels' : 'Focus' }}
+      </button>
       <button class="quiet" @click="sourceMode = !sourceMode">
         <component :is="sourceMode ? BookOpen : CodeXml" /> {{ sourceMode ? 'Read' : 'View source' }}
+      </button>
+      <button v-if="doc.number > 1" class="quiet" :disabled="busy" @click="compare(doc.number - 1)">
+        <GitCompare /> Compare versions
       </button>
       <button class="quiet" @click="open('History & backup')">Version {{ doc.number }} · History &amp; backup</button>
       <button class="quiet push" @click="open('Add revision')"><Plus />{{ draft.editor !== undefined ? 'Resume revision' : 'Add revision' }}</button>
       <button class="primary" @click="open('Preview feedback')"><Send />Preview feedback ({{ totals.requests }})</button>
     </div>
-    <div class="revision-strip actions" v-if="report">
+    <div class="revision-strip actions" v-if="report" :inert="!!overlay">
       <strong>v{{ doc.number - 1 }} → v{{ doc.number }}</strong>
       <span>{{ summary(report) }}</span>
-      <button class="quiet" :disabled="busy" @click="compare(doc.versions[doc.number - 2].id)">Compare versions</button>
       <button class="quiet" v-if="filter !== 'all' || query" @click="showAll">Show all sections</button>
     </div>
-    <div class="progress row">
+    <div class="progress row" :inert="!!overlay">
+      <LineProgress :counts="doc.coverage">
+        <span v-if="sectionWide" title="These comments apply to whole sections and have no line range">{{ sectionWide }} section-wide</span>
+        <span v-if="doc.unplaced.length">{{ doc.unplaced.length }} unplaced</span>
+      </LineProgress>
       <span>{{ totals.reviewed }} of {{ doc.sections.length }} reviewed · {{ totals.changes }} need changes · {{ totals.pending }} pending</span>
       <button v-if="doc.items.length" @click="open('Removals & title changes')">Removals &amp; title ({{ remaining }} pending)</button>
       <button v-if="doc.unplaced.length" @click="open('Unplaced comments')">Unplaced ({{ doc.unplaced.filter(c => !c.resolved).length }} open)</button>
@@ -210,9 +269,13 @@ function reload() {
       <button class="quiet" v-else-if="failed" @click="flush">Retry</button>
       <button class="quiet" @click="download('local-drafts.json', JSON.stringify(draft, null, 2))">Download drafts</button>
     </div>
-    <div class="layout">
-      <nav :class="{ visible: outline }" aria-label="Sections">
-        <h1>{{ doc.title }}</h1>
+    <div class="layout" :class="{ 'has-outline': outline, 'has-comments': comments, 'source-layout': sourceMode }">
+      <button v-if="overlay" class="panel-backdrop" aria-label="Dismiss panel" tabindex="-1" @click="toggle(overlay, false)"></button>
+      <nav id="reader-outline" v-show="outline" aria-label="Sections">
+        <div class="row panel-head">
+          <h1>{{ doc.title }}</h1>
+          <button class="quiet" id="outline-close" aria-label="Hide outline" title="Hide outline" @click="toggle('outline', false)"><X /></button>
+        </div>
         <p class="hint">{{ doc.sections.length }} section{{ doc.sections.length === 1 ? '' : 's' }} · Version {{ doc.number }}</p>
         <div class="eyebrow">Outline</div>
         <input type="search" aria-label="Search sections" placeholder="Search all sections…" v-model="query"
@@ -224,11 +287,12 @@ function reload() {
         </select>
         <div class="row outline-tools">
           <small>{{ doc.sections.length - visible.length }} hidden</small>
-          <button @click="expanded = !expanded; sourceMode = outline = false">{{ expanded ? 'Read one' : 'Expand all' }}</button>
+          <button @click="expanded = !expanded; sourceMode = false; overlay = undefined">{{ expanded ? 'Read one' : 'Expand all' }}</button>
         </div>
         <p v-if="parsed.duplicateIds" role="alert">Repeated section IDs. Each section keeps its own comments.</p>
         <button v-for="{ s, i } in visible" :key="s.id" :aria-current="!sourceMode && index === i"
           :disabled="busy" @click="select(i)">
+          <component :is="statusIcons[s.state]" :class="['state-icon', s.state]" aria-hidden="true" />
           <span class="number">{{ String(i + 1).padStart(2, '0') }}</span>
           <span>{{ s.label }}
             <small class="delta" v-if="hasChange(report?.sections[i])">{{ changeName(report?.sections[i]) }}</small>
@@ -236,14 +300,14 @@ function reload() {
           <span v-if="s.comments.length" class="count"><MessageSquare :size="13" />{{ s.comments.length }}</span>
         </button>
       </nav>
-      <article v-if="sourceMode" class="card full">
+      <article v-if="sourceMode" class="card full" :inert="!!overlay">
         <div class="row"><div class="eyebrow">Original source</div>
           <button class="quiet" @click="download('version-' + doc.number + '.md', doc.source)">Download source</button>
         </div>
         <pre>{{ doc.source }}</pre>
       </article>
       <template v-else>
-        <div>
+        <div class="pages" :inert="!!overlay">
           <p class="notice" v-if="!reading.length">No matching sections. <button class="quiet" @click="showAll">Clear filters</button></p>
           <article class="card reading" v-for="{s, i} in reading" :key="s.id">
             <aside v-if="parsed.summary < 0 && i === 0" class="excerpt">
@@ -251,17 +315,20 @@ function reload() {
               <div>{{ parsed.opening }}</div>
             </aside>
             <div class="row">
-              <span class="eyebrow">Section {{ i + 1 }} of {{ doc.sections.length }}</span>
-              <button class="quiet" :disabled="busy" @click="annotate(i, null)"><MessageSquare />Comment</button>
+              <span class="eyebrow section-label">
+                <component :is="statusIcons[s.state]" :class="['state-icon', s.state]" :aria-label="states[s.state]" />
+                Section {{ i + 1 }} of {{ doc.sections.length }}
+              </span>
+              <CommentMarker class="quiet" :entries="highlightsByLine[i].get(null)" :disabled="busy" @click="annotate(i, null)" />
             </div>
             <h2 :id="'section-' + i" tabindex="-1">{{ s.label }}</h2>
             <div class="actions change-details" v-if="report">
               <strong>{{ changeName(report.sections[i]) }}</strong>
               <span v-if="report.sections[i].moved">Position {{ report.sections[i].previous! + 1 }} → {{ i + 1 }}</span>
               <span v-if="report.sections[i].inherited && s.state === 'reviewed'">Approval carried from v{{ doc.number - 1 }}</span>
-              <button v-if="hasChange(report.sections[i])" class="quiet" @click="compare(doc.versions[doc.number - 2].id, i)">View changes</button>
+              <button v-if="hasChange(report.sections[i])" class="quiet" @click="compare(doc.number - 1, doc.number, i)">View changes</button>
             </div>
-            <MarkdownBody :tokens="parsed.sections[i].tokens" :annotate="line => !busy && annotate(i, line)" />
+            <MarkdownBody :markers="highlightsByLine[i]" :tokens="parsed.sections[i].tokens" :annotate="line => !busy && annotate(i, line)" />
             <div v-if="i === Math.max(parsed.summary, 0) && highlights.some(h => h.i !== i)" class="actions highlights">
               <button v-for="link in highlights.filter(h => h.i !== i)" :key="link.i" class="quiet"
                 @click="select(link.i)">{{ link.label }} <ChevronRight /></button>
@@ -281,9 +348,14 @@ function reload() {
             </div>
           </article>
         </div>
-        <section class="comments">
-          <h2><MessageSquare />Comments <span class="badge">{{ section.comments.length }}</span></h2>
+        <section id="reader-comments" class="comments" v-show="comments" aria-label="Comments">
+          <div class="row panel-head">
+            <h2><MessageSquare />Comments <span class="badge">{{ section.comments.length }}</span></h2>
+            <button class="quiet" id="comments-close" aria-label="Hide comments" title="Hide comments" @click="toggle('comments', false)"><X /></button>
+          </div>
+          <small v-if="highlightsByLine[index].has(null)">{{ highlightsByLine[index].get(null)?.length }} section-wide</small>
           <p class="hint">Section {{ index + 1 }} · {{ section.label }}</p>
+          <p v-if="draftWarning && entry.text.trim()" class="notice">Your draft is still attached to its original location. Save or clear it before commenting elsewhere.</p>
           <form @submit.prevent="save">
             <select aria-label="Comment type" :value="entry.kind" :disabled="busy"
               @change="setDraft({kind: ($event.target as HTMLSelectElement).value === 'note' ? 'note' : 'request'})">
@@ -301,7 +373,7 @@ function reload() {
             </div>
             <p class="hint">{{ entry.kind === 'request' ? 'Open requests appear in Preview feedback.' : 'Private notes are excluded from feedback.' }}</p>
           </form>
-          <CommentList :comments="section.comments" :busy="busy" @edit="edit" />
+          <CommentList :highlighted="highlighted" :comments="section.comments" :busy="busy" @edit="edit" />
         </section>
       </template>
     </div>
@@ -331,7 +403,7 @@ function reload() {
           <p>{{ doc.versions.length }} version(s) · {{ doc.comment_count }} comment records across versions</p>
           <div v-for="v in doc.versions" :key="v.id" class="row history">
             <span>v{{ v.number }} · {{ v.title }} {{ v.complete ? ' · Complete' : '' }}</span>
-            <button v-if="v.id !== doc.version" class="quiet" :disabled="busy" @click="compare(v.id)">Compare with v{{ doc.number }}</button>
+            <button v-if="v.id !== doc.version" class="quiet" :disabled="busy" @click="compare(v.number)">Compare with v{{ doc.number }}</button>
             <small v-else>Current</small>
           </div>
           <p class="hint">Backups include source, history, private notes and drafts. Restore a backup from Documents.</p>
@@ -340,10 +412,26 @@ function reload() {
             <button class="quiet danger" :disabled="busy" @click="remove">Delete document</button>
           </div>
         </template>
-        <template v-if="panel === 'Compare versions' && historical">
-          <button class="quiet" @click="panel = 'History & backup'">Back to history</button>
-          <RevisionReport :base="historical" :title="doc.title" :source="doc.source" :number="doc.number"
-            :report="historical.number === doc.number - 1 ? report : null" :initial="initialDiff" />
+        <template v-if="panel === 'Compare versions' && historical && compared">
+          <div class="actions">
+            <button class="quiet" :disabled="busy" @click="compare(doc.number - 1)">Previous version</button>
+            <button class="quiet" :disabled="busy" @click="compare(1)">Original version</button>
+            <button class="quiet push" @click="panel = 'History & backup'">Back to history</button>
+          </div>
+          <form class="actions version-picker" @submit.prevent="compare(fromVersion, toVersion)">
+            <label>From <select v-model="fromVersion" :disabled="busy" aria-label="From version"
+              @change="toVersion = Math.max(toVersion, fromVersion + 1)">
+              <option v-for="v in doc.versions.slice(0, -1)" :key="v.id" :value="v.number">v{{ v.number }}</option>
+            </select></label>
+            <label>To <select v-model="toVersion" :disabled="busy" aria-label="To version">
+              <option v-for="v in doc.versions.slice(fromVersion)" :key="v.id" :value="v.number">v{{ v.number }}</option>
+            </select></label>
+            <button class="primary" :disabled="busy || !pickerChanged">Compare selected</button>
+          </form>
+          <strong>Showing v{{ historical.number }} → v{{ compared.number }}</strong>
+          <RevisionReport :key="historical.version + compared.version + initialDiff" :base="historical"
+            :title="compared.title" :source="compared.source" :number="compared.number"
+            :report="historical.number === compared.number - 1 ? compared.comparison : null" :initial="initialDiff" />
           <h3>Review of version {{ historical.number }}</h3>
           <div v-for="s in historical.sections" :key="s.id" class="history">
             <strong>{{ s.label }} · {{ states[s.state] }}</strong>

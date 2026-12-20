@@ -1,5 +1,6 @@
 import { h, type VNodeChild } from 'vue'
-import { MessageSquarePlus } from '@lucide/vue'
+import CommentMarker from './CommentMarker.vue'
+import type { Comment } from './api'
 import type { MarkdownToken } from './markdown'
 
 const allowed = new Set([
@@ -8,9 +9,9 @@ const allowed = new Set([
 ])
 
 // Never pass through HTML, arbitrary token attributes, or navigable user URLs.
-type Props = { tokens: MarkdownToken[]; annotate?: (line: number) => void }
+type Props = { tokens: MarkdownToken[]; markers?: Map<number | null, Comment[]>; annotate?: (line: number) => void }
 
-function render(tokens: MarkdownToken[], annotate?: Props['annotate']) {
+function render(tokens: MarkdownToken[], annotate?: Props['annotate'], markers?: Props['markers']) {
   const root: VNodeChild[] = []
   const stack = [root]
   for (const t of tokens) {
@@ -23,11 +24,9 @@ function render(tokens: MarkdownToken[], annotate?: Props['annotate']) {
       const props = tag === 'ol' ? { start: t.attrGet('start') } : {}
       if (annotate && t.type === 'paragraph_open' && t.map) {
         const line = t.map[0]
-        children.push(h('button', {
-          class: 'anchor', title: 'Comment on this paragraph',
-          'aria-label': 'Comment on paragraph at line ' + (line + 1),
-          onClick: () => annotate(line),
-        }, [h(MessageSquarePlus, {size: 15})]))
+        children.push(h(CommentMarker, {
+          class: 'anchor', line, entries: markers?.get(line), onClick: () => annotate(line),
+        }))
       }
       if (t.type === 'link_open') {
         const url = t.attrGet('href')
@@ -56,6 +55,6 @@ function render(tokens: MarkdownToken[], annotate?: Props['annotate']) {
   return root
 }
 
-export default function MarkdownBody({ tokens, annotate }: Props) {
-  return h('div', { class: 'prose' }, render(tokens, annotate))
+export default function MarkdownBody({ tokens, annotate, markers }: Props) {
+  return h('div', { class: 'prose' }, render(tokens, annotate, markers))
 }

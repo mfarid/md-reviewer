@@ -9,6 +9,7 @@ urlpatterns = [
     path("login/", LoginView.as_view(redirect_authenticated_user=True), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("api/v1/documents/", views.documents),
+    path("api/v1/documents/search/", views.search),
     path("api/v1/documents/<uuid:pk>/", views.document),
     path("api/v1/sections/<uuid:pk>/comments/", views.comment),
     path("api/v1/sections/<uuid:pk>/decision/", views.decision),
