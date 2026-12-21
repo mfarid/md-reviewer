@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test "$(uname -m)" = arm64
+python=${PYTHON:-.venv/bin/python}
+output="$PWD/releases/macos"
+app="$output/MD Reader.app"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+npm --prefix web run build
+PYTHONPATH="$PWD/backend:$PWD/macos" PYINSTALLER_CONFIG_DIR="$stage/cache" "$python" -m PyInstaller --noconfirm --onedir --name reader-server \
+  --distpath "$stage/dist" --workpath "$stage/work" --specpath "$stage" \
+  --paths "$PWD/backend" --paths "$PWD/macos" \
+  --hidden-import desktop_settings --collect-submodules reviews \
+  --collect-submodules rest_framework --collect-submodules django.contrib.auth \
+  --collect-submodules django.contrib.sessions --collect-submodules django.contrib.contenttypes \
+  --collect-submodules django.core.management.commands --hidden-import django.db.backends.sqlite3.base \
+  --hidden-import django.template.loaders.filesystem --hidden-import django.template.loaders.cached \
+  --hidden-import django.template.backends.django --hidden-import django.contrib.auth.context_processors \
+  --collect-submodules config --collect-submodules django.middleware \
+  --hidden-import whitenoise.middleware \
+  --add-data "$PWD/web/dist:dist" --add-data "$PWD/backend/templates:templates" macos/server.py
+mkdir -p "$stage/app/Contents/"{MacOS,Resources}
+cp macos/Info.plist "$stage/app/Contents/"
+mv "$stage/dist/reader-server" "$stage/app/Contents/Resources/"
+cp LICENSE "$stage/app/Contents/Resources/"
+"$python" macos/smoke.py "$stage/app/Contents/Resources/reader-server/reader-server"
+swiftc -module-cache-path "$stage/swift-cache" -target arm64-apple-macos14.0 -O macos/App.swift -o "$stage/app/Contents/MacOS/MDReader"
+codesign --force --sign - "$stage/app"
+mkdir -p "$output"
+if [ -e "$app" ]; then mv "$app" "$stage/previous.app"; fi
+ditto "$stage/app" "$app"
+mkdir "$stage/image"
+ditto "$app" "$stage/image/MD Reader.app"
+ln -s /Applications "$stage/image/Applications"
+hdiutil create -ov -fs HFS+ -format UDZO -volname 'MD Reader' -srcfolder "$stage/image" "$output/MD Reader Apple Silicon.dmg"
