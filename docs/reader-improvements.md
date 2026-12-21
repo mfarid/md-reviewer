@@ -1,4 +1,4 @@
-# Reading and reviewing in MD Reader 1.1
+# Reading and reviewing in MD Reviewer 1.1
 
 ## Find documents
 

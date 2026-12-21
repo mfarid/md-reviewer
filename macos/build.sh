@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 test "$(uname -m)" = arm64
 python=${PYTHON:-.venv/bin/python}
 output="$PWD/releases/macos"
-app="$output/MD Reader.app"
+app="$output/MD Reviewer.app"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 npm --prefix web run build
@@ -31,6 +31,6 @@ mkdir -p "$output"
 if [ -e "$app" ]; then mv "$app" "$stage/previous.app"; fi
 ditto "$stage/app" "$app"
 mkdir "$stage/image"
-ditto "$app" "$stage/image/MD Reader.app"
+ditto "$app" "$stage/image/MD Reviewer.app"
 ln -s /Applications "$stage/image/Applications"
-hdiutil create -ov -fs HFS+ -format UDZO -volname 'MD Reader' -srcfolder "$stage/image" "$output/MD Reader Apple Silicon.dmg"
+hdiutil create -ov -fs HFS+ -format UDZO -volname 'MD Reviewer' -srcfolder "$stage/image" "$output/MD-Reviewer-Apple-Silicon.dmg"

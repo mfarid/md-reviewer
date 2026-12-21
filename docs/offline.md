@@ -1,6 +1,6 @@
-# MD Reader offline installation
+# MD Reviewer offline installation
 
-Use the **arm64** archive on Apple Silicon or **amd64** on Intel. Start Docker Desktop with Linux containers, Compose v2.24.4 or newer, and local disk space for two images, data and backups. The Mac shell supplies tar, OpenSSL and shasum. Install Docker Desktop before going offline. MD Reader requires no account outside this machine.
+Use the **arm64** archive on Apple Silicon or **amd64** on Intel. Start Docker Desktop with Linux containers, Compose v2.24.4 or newer, and local disk space for two images, data and backups. The Mac shell supplies tar, OpenSSL and shasum. Install Docker Desktop before going offline. MD Reviewer requires no account outside this machine.
 
 ## First install
 
@@ -17,7 +17,7 @@ docker compose exec app python manage.py create_local_user
 
 The installer verifies the files, loads both images with `docker image load -i review-images.tar`, checks their IDs, creates private secrets once and starts the two services. Keep the entire folder including its hidden .env file. The default Docker project is mdreader and its data volume is mdreader_data. Use one installation per machine on port 8080.
 
-Open [MD Reader](http://127.0.0.1:8080) on this Mac. Sign in and try the example or choose a UTF-8 file. Use `## Heading` for review sections. Choose **Save comment**, then **Preview feedback** to copy open requests or download Markdown. Private notes stay out of feedback. Choose **Add revision** to edit a copy and preview changes. **History & backup** downloads one document with its versions, drafts and private notes. **Restore JSON as new document** keeps the original.
+Open [MD Reviewer](http://127.0.0.1:8080) on this Mac. Sign in and try the example or choose a UTF-8 file. Use `## Heading` for review sections. Choose **Save comment**, then **Preview feedback** to copy open requests or download Markdown. Private notes stay out of feedback. Choose **Add revision** to edit a copy and preview changes. **History & backup** downloads one document with its versions, drafts and private notes. **Restore JSON as new document** keeps the original.
 
 Stop with `docker compose stop`. Resume with `docker compose up --no-build --pull never --wait`. Check status with `docker compose ps`. Never remove the data volume. Keep the app on loopback and use a trusted local account. Data files contain readable text. Nothing is sent automatically.
 

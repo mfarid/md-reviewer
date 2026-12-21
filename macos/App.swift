@@ -19,7 +19,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "MD Reader"
+        window.title = "MD Reviewer"
         window.contentView = web
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -27,6 +27,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         do {
             let folder = try FileManager.default.url(for: .applicationSupportDirectory,
                 in: .userDomainMask, appropriateFor: nil, create: true)
+                // Keep the original desktop workspace after the product rename.
                 .appendingPathComponent("MD Reader", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
@@ -58,7 +59,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
 
     func fail(_ detail: String) {
         let alert = NSAlert()
-        alert.messageText = "MD Reader could not start"
+        alert.messageText = "MD Reviewer could not start"
         alert.informativeText = detail
         alert.runModal()
         NSApp.terminate(nil)
@@ -84,7 +85,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
 
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
         view.evaluateJavaScript("document.querySelector('.library h1')?.textContent") { value, _ in
-            if value as? String == "Documents" { NSLog("MD Reader workspace loaded") }
+            if value as? String == "Documents" { NSLog("MD Reviewer workspace loaded") }
         }
     }
 
@@ -129,7 +130,7 @@ let menu = NSMenu()
 let item = NSMenuItem()
 menu.addItem(item)
 let appMenu = NSMenu()
-appMenu.addItem(withTitle: "Quit MD Reader", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+appMenu.addItem(withTitle: "Quit MD Reviewer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 item.submenu = appMenu
 let editItem = NSMenuItem()
 menu.addItem(editItem)

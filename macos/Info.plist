@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>io.github.mfarid.mdreader</string>
 <key>CFBundleExecutable</key><string>MDReader</string>
-<key>CFBundleName</key><string>MD Reader</string>
+<key>CFBundleName</key><string>MD Reviewer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1.1.0</string>

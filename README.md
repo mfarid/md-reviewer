@@ -1,22 +1,26 @@
-# MD Reader
+# MD Reviewer
 
 **Version 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
 
-MD Reader is an open-source Markdown review app that runs on your computer. Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
+MD Reviewer is an open-source Markdown review app that runs on your computer. Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
 
 ## Quick start
+
+On Apple Silicon, download the [standalone macOS preview](https://github.com/mfarid/md-reviewer/releases/tag/v1.1.0-macos-preview.2) and drag **MD Reviewer** into **Applications**. See the [Mac app guide](docs/macos-app-plan.md) for setup and workspace details.
+
+### Run from source with Docker
 
 Install Git, Docker with Compose, and OpenSSL. Start Docker and run these commands in a POSIX shell. The first build needs internet access. Python, Node and PostgreSQL run in containers.
 
 ```sh
-git clone https://github.com/mfarid/mdreader.git
-cd mdreader
+git clone https://github.com/mfarid/md-reviewer.git
+cd md-reviewer
 ./scripts/init-local.sh
 docker compose up --build --wait
 docker compose exec app python manage.py create_local_user
 ```
 
-Choose a local username and password, then open [MD Reader](http://127.0.0.1:8080/). Select **Try example** to start a review. Public registration is disabled. Keep the generated `.env` file private and preserve it for restarts.
+Choose a local username and password, then open [MD Reviewer](http://127.0.0.1:8080/). Select **Try example** to start a review. Public registration is disabled. Keep the generated `.env` file private and preserve it for restarts.
 
 ### Skip sign-in on your machine
 
@@ -103,6 +107,6 @@ Issues and pull requests are welcome. Use synthetic examples when reporting bugs
 
 ## License
 
-MD Reader is available under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.
+MD Reviewer is available under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.
 
 Project contact is [farid.iflex@gmail.com](mailto:farid.iflex@gmail.com).

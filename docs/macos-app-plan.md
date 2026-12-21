@@ -1,4 +1,4 @@
-# MD Reader for Apple Silicon
+# MD Reviewer for Apple Silicon
 
 ## First build
 
@@ -12,9 +12,9 @@ Verify the full revision, backup, restore and interrupted-write workflows on a c
 
 ## Install the preview
 
-Open the disk image, drag **MD Reader** into **Applications**, then double-click it in Finder. The preview targets Apple Silicon and macOS 14 or later. It is locally signed for this test build. Developer ID signing and notarization are part of the distribution follow-up.
+Open the disk image, drag **MD Reviewer** into **Applications**, then double-click it in Finder. The preview targets Apple Silicon and macOS 14 or later. It is locally signed for this test build. Developer ID signing and notarization are part of the distribution follow-up.
 
-To bring across an existing document, export its JSON backup from the Docker edition and use **Restore JSON as new document** in the Mac app. The app keeps its database in `~/Library/Application Support/MD Reader/workspace.sqlite3`.
+To bring across an existing document, export its JSON backup from the Docker edition and use **Restore JSON as new document** in the Mac app. The rename reuses the original desktop workspace. The app keeps its database in `~/Library/Application Support/MD Reader/workspace.sqlite3`.
 
 ## Build on an Apple Silicon Mac
 

@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
 
 <template>
   <header class="sitebar">
-    <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="34" height="34">MD Reader</a>
+    <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="34" height="34">MD Reviewer</a>
     <span class="local"><Monitor :size="16" /> Local workspace</span>
     <form v-if="!localMode" method="post" action="/logout/">
       <input type="hidden" name="csrfmiddlewaretoken" :value="csrf()">
