@@ -21,6 +21,7 @@ services:
     image: mdreader:1.1.0
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run ./scripts/init-local.sh}
+      MDREADER_LOCAL_USER: ${MDREADER_LOCAL_USER:-}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run ./scripts/init-local.sh}
     depends_on:
       db:

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import connection, DatabaseError, transaction
 from django.db.models import Count, F, Prefetch, OuterRef, Subquery
@@ -24,7 +25,7 @@ def ready(request):
 @login_required
 @ensure_csrf_cookie
 def workspace(request):
-    return render(request, "index.html")
+    return render(request, "index.html", {"local_mode": bool(settings.MDREADER_LOCAL_USER)})
 
 
 def validated(serializer, data, **context):

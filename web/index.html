@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/assets/base.css">
 </head>
 <body>
-  <div id="app" data-user="{{ request.user.username }}"></div>
+  <div id="app" data-user="{{ request.user.username }}" data-local-mode="{{ local_mode|yesno:'true,false' }}"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -18,6 +18,12 @@ docker compose exec app python manage.py create_local_user
 
 Choose a local username and password, then open [MD Reader](http://127.0.0.1:8080/). Select **Try example** to start a review. Public registration is disabled. Keep the generated `.env` file private and preserve it for restarts.
 
+### Skip sign-in on your machine
+
+Sign-in is required by default. To open the workspace directly, set `MDREADER_LOCAL_USER` in `.env` to your existing local reviewer username, for example `MDREADER_LOCAL_USER=farid`. The app opens that account's existing documents and saves new reviews under the same account. On a fresh install, create the reviewer using the quick-start command first.
+
+Run `docker compose up --build --wait` to apply the setting. Keep the app bound to `127.0.0.1` because anyone who can reach it can access the configured workspace. Clear the setting and rerun the command to require sign-in again.
+
 ## Find and read documents
 
 Search **Recent documents** by title or select **Include document text**. In the reader, toggle **Outline** and **Comments** independently, or use **Focus** to hide both. Select a red comment icon to inspect open requests. Progress counts nonblank source lines, with overlaps between reviewed and commented lines counted once.

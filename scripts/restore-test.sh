@@ -13,4 +13,4 @@ cleanup() {
 trap cleanup EXIT
 stack up --no-build --pull never --wait db
 stack exec -T db pg_restore -U bootstrap -d mdreader --exit-on-error --single-transaction <&3
-stack run --rm --no-deps --pull never -T --entrypoint python app - < scripts/verify-restore.py
+stack run --rm --no-deps --pull never -T -e MDREADER_LOCAL_USER= --entrypoint python app - < scripts/verify-restore.py

@@ -1,5 +1,7 @@
 # Used by the browser check so an existing installation can keep running.
 services:
   app:
+    environment:
+      MDREADER_LOCAL_USER: ""
     ports: !override
       - "127.0.0.1::8000"

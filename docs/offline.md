@@ -21,6 +21,8 @@ Open [MD Reader](http://127.0.0.1:8080) on this Mac. Sign in and try the example
 
 Stop with `docker compose stop`. Resume with `docker compose up --no-build --pull never --wait`. Check status with `docker compose ps`. Never remove the data volume. Keep the app on loopback and use a trusted local account. Data files contain readable text. Nothing is sent automatically.
 
+Sign-in is required by default. To open an existing reviewer's workspace directly, set `MDREADER_LOCAL_USER` in `.env` to their username and run `docker compose up --no-build --pull never --wait`. Anyone who can reach the app can then access that workspace, so keep the port bound to loopback. Clear the setting and rerun the command to restore sign-in.
+
 ## Backup and upgrade within PostgreSQL 17
 
 1. Finish saves in all tabs, close them and keep the old installation, images and .env. From the old folder run `docker compose stop app` to pause writes and `./scripts/backup.sh ../private-backups`. Keep the printed dump path. Run `./scripts/restore-test.sh /absolute/path/to/file.dump` with the old image. Use only trusted dumps.

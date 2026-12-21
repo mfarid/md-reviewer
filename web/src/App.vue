@@ -6,7 +6,7 @@ import RecentDocuments from './RecentDocuments.vue'
 import Reader from './Reader.vue'
 import sample from './sample.md?raw'
 
-defineProps<{ username: string }>()
+defineProps<{ username: string, localMode: boolean }>()
 const current = shallowRef<DocumentData>()
 const recent = ref<Recent[]>([])
 const source = ref('')
@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
   <header class="sitebar">
     <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="34" height="34">MD Reader</a>
     <span class="local"><Monitor :size="16" /> Local workspace</span>
-    <form method="post" action="/logout/">
+    <form v-if="!localMode" method="post" action="/logout/">
       <input type="hidden" name="csrfmiddlewaretoken" :value="csrf()">
       <span class="username">{{ username }}</span>
       <button class="quiet" title="Sign out" aria-label="Sign out"><LogOut :size="17" /></button>

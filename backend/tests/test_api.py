@@ -40,8 +40,43 @@ def test_access(client):
     assert post(client, DOCS, payload(), HTTP_ORIGIN="https://example.com").status_code == 403
     assert client.get(DOCS, HTTP_HOST="example.com").status_code == 400
     client.logout()
+    assert client.get("/").status_code == 302
     assert client.get(DOCS).status_code == 403
     assert client.post("/login/", {}, HTTP_X_CSRFTOKEN="").status_code == 403
+
+
+def test_local_user_workspace(client, settings, django_user_model):
+    doc = post(client, DOCS, payload()).json()
+    owner = django_user_model.objects.get(username="reviewer")
+    signed_in = Client(HTTP_HOST="127.0.0.1:8080")
+    signed_in.force_login(django_user_model.objects.create_user("another"))
+    settings.MDREADER_LOCAL_USER = owner.username
+    settings.TEMPLATES = [{
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "OPTIONS": {
+            "loaders": [("django.template.loaders.locmem.Loader", {
+                "index.html": "{{ local_mode|yesno:'local,login' }}",
+            })],
+        },
+    }]
+
+    local = Client(enforce_csrf_checks=True, HTTP_HOST="127.0.0.1:8080")
+    shell = local.get("/")
+    assert shell.status_code == 200
+    assert shell.content == b"local"
+    assert local.get("/login/").url == "/"
+    assert local.get(DOCS + doc["id"] + "/").status_code == 200
+    assert signed_in.get(DOCS + doc["id"] + "/").status_code == 200
+    assert post(local, DOCS, payload()).status_code == 403
+    local.defaults["HTTP_X_CSRFTOKEN"] = shell.cookies["csrftoken"].value
+    assert post(local, DOCS, payload(), HTTP_ORIGIN="https://example.com").status_code == 403
+    assert post(local, DOCS, payload()).status_code == 201
+    assert Document.objects.filter(owner=owner).count() == 2
+
+    owner.is_active = False
+    owner.save(update_fields=["is_active"])
+    assert local.get(DOCS).status_code == 503
+    assert local.get("/ready/").status_code == 200
 
 
 def test_ownership(client, django_user_model):
