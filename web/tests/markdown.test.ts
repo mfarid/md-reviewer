@@ -31,10 +31,12 @@ test('plain text and title-only files are commentable', () => {
 test('rejects empty, binary and oversized documents', () => {
   for (const input of ['  ', 'a\0b', 'é'.repeat(524289)]) expect(() => parseDocument(input)).toThrow()
 })
-test('untrusted content has no active links, HTML or media', async () => {
+test('untrusted HTML and links stay inert while HTTPS images render', async () => {
   const doc = parseDocument('<script>alert(1)</script> ![alt](https://example.com/x) [site](https://example.com)')
   const html = await renderToString(createSSRApp(() => h(MarkdownBody, doc.sections[0])))
-  expect(html).not.toMatch(/<(script|img|a)\b/)
+  expect(html).not.toMatch(/<(script|a)\b/)
+  expect(html).toContain('<img')
+  expect(html).toContain('referrerpolicy="no-referrer"')
   expect(html).toContain('&lt;script&gt;')
   expect(html).toContain('https://example.com')
 })

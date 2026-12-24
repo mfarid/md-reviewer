@@ -14,8 +14,8 @@ class LocalOnly:
             return HttpResponseForbidden()
         response = self.get_response(request)
         response["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'self'; script-src 'self'; "
-            "worker-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; "
+            "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+            "worker-src 'self'; connect-src 'self'; img-src 'self' https: http: data:; form-action 'self'; "
             "base-uri 'none'; frame-ancestors 'none'"
         )
         response["Referrer-Policy"] = "same-origin"

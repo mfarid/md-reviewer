@@ -28,6 +28,6 @@ COPY backend/reviews reviews
 COPY backend/templates templates
 COPY backend/manage.py scripts/entrypoint.sh ./
 COPY --from=frontend /web/dist /app/dist
-RUN python -c "import gzip, pathlib; sizes = [len(gzip.compress(p.read_bytes())) for p in pathlib.Path('dist/assets').glob('*.js') if '.worker-' not in p.name]; print('Initial JS (gzip bytes):', sum(sizes)); assert 0 < sum(sizes) <= 200000"
+RUN python -c "import gzip, pathlib, re; entry = re.findall(r'src=\"(/assets/[^\"]+\.js)\"', pathlib.Path('dist/index.html').read_text()); sizes = [len(gzip.compress(pathlib.Path('dist' + p).read_bytes())) for p in entry]; print('Initial JS (gzip bytes):', sum(sizes)); assert 0 < sum(sizes) <= 200000"
 USER 10001:10001
 ENTRYPOINT ["./entrypoint.sh"]

@@ -112,6 +112,22 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         picker.beginSheetModal(for: window) { completionHandler($0 == .OK ? picker.url : nil) }
     }
 
+    func webView(_ view: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = prompt
+        let input = NSTextField(string: defaultText ?? "")
+        input.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
+        alert.accessoryView = input
+        alert.addButton(withTitle: "Create")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = input
+        alert.beginSheetModal(for: window) {
+            completionHandler($0 == .alertFirstButtonReturn ? input.stringValue : nil)
+        }
+    }
+
     func webView(_ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let alert = NSAlert()

@@ -8,6 +8,7 @@ from reviews.models import Comment, Document, Section
 
 pytestmark = pytest.mark.django_db
 DOCS = "/api/v1/documents/"
+FIXTURES = Path("/fixtures") if Path("/fixtures").exists() else Path(__file__).resolve().parents[2] / "web/tests/fixtures"
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def client(django_user_model):
 
 def payload(name="repeated.md", ranges=((2, 5), (5, 8), (8, 11))):
     return dict(request_id=str(uuid.uuid4()), filename=name,
-                source=Path("/fixtures", name).read_text(),
+                source=(FIXTURES / name).read_text(),
                 sections=[dict(start=a, end=b) for a, b in ranges])
 
 
@@ -284,7 +285,7 @@ def test_worked_acceptance_case(client):
     result = approve(client, approve(client, result, 0), 1)
     result = post(client, endpoint(result.json(), 2), dict(request_id=str(uuid.uuid4()), body="Narrow", line=9),
                   HTTP_IF_MATCH=result["ETag"])
-    source = Path("/fixtures/verify-v2.md").read_text()
+    source = (FIXTURES / "verify-v2.md").read_text()
     preview = revise(client, result, source, preview=True)
     assert preview.status_code == 200
     assert client.get(DOCS+result.json()["id"]+"/").json() == result.json()
@@ -363,7 +364,7 @@ def test_legacy_backup_and_revise_after_restore(client):
     for version in original["versions"]:
         del version["compared"], version["review_items"]
     restored = post(client, "/api/v1/imports/", original)
-    updated = revise(client, restored, Path("/fixtures/verify-v2.md").read_text())
+    updated = revise(client, restored, (FIXTURES / "verify-v2.md").read_text())
     assert updated.json()["sections"][0]["state"] == "reviewed"
     assert updated.json()["comparison"]["sections"][0]["inherited"] is True
 
@@ -411,3 +412,34 @@ def test_coverage_counts_unique_nonblank_lines(client):
     response = post(client, endpoint(doc, 0), dict(body="change", line=2, request_id=str(uuid.uuid4())),
                     HTTP_IF_MATCH=response["ETag"])
     verify(0, 3, 3)
+
+
+def test_workspaces_pagination_move_and_remove(client, django_user_model):
+    from reviews.models import Workspace
+    first = post(client, DOCS, payload()).json()
+    personal = client.get('/api/v1/workspaces/').json()[0]
+    project = post(client, '/api/v1/workspaces/', {'name': 'Project'}).json()
+    assert personal['name'] == 'Personal'
+    assert post(client, '/api/v1/workspaces/', {'name': 'Project'}).json() == project
+    for i in range(22):
+        data = payload()
+        data['workspace'] = project['id']
+        assert post(client, DOCS, data).status_code == 201
+    url = DOCS + '?page=1&workspace=' + project['id']
+    listing = client.get(url).json()
+    assert listing['count'] == 22 and len(listing['results']) == 20
+    assert len(client.get(url.replace('page=1', 'page=2')).json()['results']) == 2
+    assert client.get(url + '&q=does-not-exist').json()['count'] == 0
+    assert client.get(DOCS + '?page=1&workspace=' + personal['id']).json()['count'] == 1
+    other = django_user_model.objects.create_user('workspace-other')
+    private = Workspace.objects.create(owner=other, name='Private')
+    assert client.get(DOCS + '?page=1&workspace=' + str(private.pk)).status_code == 404
+    original = client.get(DOCS + first['id'] + '/')
+    path = DOCS + first['id'] + '/'
+    assert client.patch(path, {'workspace': project['id']}, content_type='application/json').status_code == 412
+    moved = client.patch(path, {'workspace': project['id']}, content_type='application/json', HTTP_IF_MATCH=original['ETag'])
+    assert moved.status_code == 200 and moved.json()['workspace'] == project['id']
+    assert client.patch(path, {'workspace': str(private.pk)}, content_type='application/json', HTTP_IF_MATCH=moved['ETag']).status_code == 404
+    assert client.delete(path, HTTP_IF_MATCH=moved['ETag']).status_code == 204
+    assert client.get(path).status_code == 404
+    assert client.get(DOCS + '?page=1&workspace=invalid').status_code == 400

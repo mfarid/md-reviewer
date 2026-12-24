@@ -77,7 +77,7 @@ docker compose up --no-build --pull never --wait
 
 `docker compose down` removes containers and networks but retains the PostgreSQL volume `mdreader_data`. **Do not use `docker compose down -v`** unless you intend to erase your accounts, documents and comments. Docker resets can also erase them. Preserve the private `.env` created at setup. Re-running the script leaves it unchanged. Regenerating it breaks database access for an existing volume.
 
-The app serves compiled Vue and Django via Gunicorn and WhiteNoise. Only the app publishes a port, on loopback. PostgreSQL 17 uses an internal network and a separate non-superuser application role. Input HTML, links and images are inert. No external AI, analytics, fonts or scripts are used. Use a trusted local machine and protect the volume and backups with disk encryption.
+The app serves compiled Vue and Django via Gunicorn and WhiteNoise. Only the app publishes a port, on loopback. PostgreSQL 17 uses an internal network and a separate non-superuser application role. Input HTML and document links remain inert. Web images load from their URLs; embedded images work offline. Mermaid is bundled locally. No external AI, analytics, fonts or scripts are used. Use a trusted local machine and protect the volume and backups with disk encryption.
 
 ## Verification
 
@@ -110,3 +110,9 @@ Issues and pull requests are welcome. Use synthetic examples when reporting bugs
 MD Reviewer is available under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.
 
 Project contact is [farid.iflex@gmail.com](mailto:farid.iflex@gmail.com).
+
+## Workspaces and rich Markdown
+
+Choose or create a named workspace on the Documents page. Existing documents are placed in **Personal**. Each workspace has its own searchable library, with 20 documents per page; text search includes the current revision. Use **Move to…** to reorganize documents and **Remove** to delete a document and its review history after confirmation. Original files on disk are untouched. JSON document backups can be restored into the selected workspace.
+
+Markdown images support HTTP/HTTPS URLs and embedded PNG, JPEG, GIF, WebP and AVIF images. For relative paths, choose the Markdown first and then **Attach companion images**; matching image filenames are embedded in the imported copy. The 1 MiB document limit includes embedded images. Remote images need network access. Fenced `mermaid` blocks render locally, with source available when syntax is invalid. Tables use content-based column widths, wrap long values and scroll within the reader when needed. Closing both panels expands the reader across the available width.

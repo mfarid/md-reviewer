@@ -223,7 +223,7 @@ function reload() {
 </script>
 
 <template>
-  <main class="reader">
+  <main class="reader" :class="{ 'full-width': !outline && !comments }">
     <div class="toolbar actions" :inert="!!overlay">
       <a href="#"><ArrowLeft /> Documents</a>
       <button id="outline-toggle" class="quiet" @click="toggle('outline')" :aria-expanded="outline"

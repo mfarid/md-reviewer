@@ -46,7 +46,7 @@ def snapshot(doc, data, number, request_id=None):
 @transaction.atomic
 def create_document(owner, data):
     doc, created = Document.objects.get_or_create(
-        owner=owner, request_id=data["request_id"], defaults={"title": data["title"]}
+        owner=owner, request_id=data["request_id"], defaults={"title": data["title"], "workspace": data.get("workspace")}
     )
     if created:
         snapshot(doc, data, 1)

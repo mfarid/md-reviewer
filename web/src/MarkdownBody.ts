@@ -1,4 +1,6 @@
 import { h, type VNodeChild } from 'vue'
+import MermaidChart from './MermaidChart.vue'
+import MarkdownImage from './MarkdownImage.vue'
 import CommentMarker from './CommentMarker.vue'
 import type { Comment } from './api'
 import type { MarkdownToken } from './markdown'
@@ -45,7 +47,8 @@ function render(tokens: MarkdownToken[], annotate?: Props['annotate'], markers?:
       }
       stack.push(children)
     } else if (t.type === 'inline') current.push(render(t.children ?? []))
-    else if (t.type === 'image') current.push('[Image: ' + (t.content || 'no description') + ']')
+    else if (t.type === 'image') current.push(h(MarkdownImage, { src: t.attrGet('src') || '', alt: t.content, title: t.attrGet('title') || undefined }))
+    else if (t.type === 'fence' && t.info.trim().split(/\s/)[0].toLowerCase() === 'mermaid') current.push(h(MermaidChart, { source: t.content }))
     else if (t.type === 'fence' || t.type === 'code_block') current.push(h('pre', h('code', t.content)))
     else if (t.type === 'code_inline') current.push(h('code', t.content))
     else if (t.type === 'softbreak') current.push('\n')

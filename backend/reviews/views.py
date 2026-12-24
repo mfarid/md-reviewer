@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import connection, DatabaseError, transaction
-from django.db.models import Count, F, Prefetch, OuterRef, Subquery
+from django.db.models import Count, F, Prefetch, OuterRef, Subquery, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from . import backup, coverage, revisions, serializers, services
-from .models import Comment, Document, ReviewItem, Section, Snapshot
+from .models import Comment, Document, ReviewItem, Section, Snapshot, Workspace
 
 
 def ready(request):
@@ -44,7 +44,7 @@ def detail(doc, status=200, version_id=None):
     sections = version.sections.prefetch_related(Prefetch("comments", queryset=comments))
     unplaced = comments.filter(snapshot=version, section=None)
     return Response({
-        "id": doc.id, "title": version.title, "active_version": doc.versions.get(number=doc.active_number).pk,
+        "id": doc.id, "workspace": doc.workspace_id, "title": version.title, "active_version": doc.versions.get(number=doc.active_number).pk,
         "version": version.id, "number": version.number, "source": version.source,
         "versions": list(doc.versions.values("id", "number", "title", "created_at", "complete")),
         "sections": serializers.SectionSerializer(sections, many=True).data,
@@ -72,9 +72,31 @@ def documents(request):
             section_count=Subquery(Section.objects.filter(snapshot=OuterRef("versions__id")).order_by().values("snapshot").annotate(n=Count("id")).values("n")),
             comment_count=Count("versions__comments", distinct=True),
         ).order_by("-updated_at")
+        # Paginated library requests bound both rendering and coverage calculations.
+        if "page" in request.query_params:
+            workspace = request.query_params.get("workspace")
+            if workspace:
+                get_object_or_404(Workspace, owner=request.user, pk=workspace_id(workspace))
+                docs = docs.filter(workspace_id=workspace)
+            query = request.query_params.get("q", "").strip()[:200]
+            if query:
+                condition = Q(title__icontains=query)
+                if request.query_params.get("text") == "true":
+                    condition |= Q(pk__in=Snapshot.objects.filter(number=F("document__active_number"), source__icontains=query).values("document_id"))
+                docs = docs.filter(condition)
+            try:
+                page = max(1, int(request.query_params["page"]))
+            except ValueError:
+                raise ValidationError("Invalid page.")
+            count = docs.count()
+            docs = list(docs.order_by("-updated_at", "id")[(page - 1) * 20:page * 20])
+            coverage.attach_coverage(docs)
+            return Response({"results": serializers.ListSerializer(docs, many=True).data, "count": count})
         coverage.attach_coverage(docs)
         return Response(serializers.ListSerializer(docs, many=True).data)
     data = validated(serializers.ImportSerializer, request.data)
+    target = get_object_or_404(Workspace, owner=request.user, pk=workspace_id(request.data["workspace"])) if request.data.get("workspace") else default_workspace(request.user)
+    data["workspace"] = target
     doc, created = services.create_document(request.user, data)
     return detail(doc, 201 if created else 200)
 
@@ -89,10 +111,16 @@ def search(request):
     return Response(list(matches.values_list("document_id", flat=True)))
 
 
-@api_view(["GET", "DELETE"])
+@api_view(["GET", "DELETE", "PATCH"])
 @transaction.atomic
 def document(request, pk):
     doc = services.lock(request.user, pk=pk)
+    if request.method == "PATCH":
+        services.check(doc, request)
+        doc.workspace = get_object_or_404(Workspace, owner=request.user, pk=workspace_id(request.data.get("workspace")))
+        services.touch(doc)
+        doc.save(update_fields=["workspace"])
+        return detail(doc)
     if request.method == "DELETE":
         services.check(doc, request)
         doc.delete()
@@ -223,3 +251,29 @@ def acknowledge(request, pk):
         services.invalidate(item.snapshot)
     services.touch(doc)
     return detail(doc)
+
+
+def default_workspace(owner):
+    target, _ = Workspace.objects.get_or_create(owner=owner, name="Personal")
+    Document.objects.filter(owner=owner, workspace=None).update(workspace=target)
+    return target
+
+
+@api_view(["GET", "POST"])
+def workspaces(request):
+    default_workspace(request.user)
+    if request.method == "POST":
+        name = request.data.get("name", "")
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+            raise ValidationError("Enter a workspace name up to 100 characters.")
+        target, created = Workspace.objects.get_or_create(owner=request.user, name=name.strip())
+        return Response({"id": target.pk, "name": target.name}, status=201 if created else 200)
+    return Response(list(Workspace.objects.filter(owner=request.user).order_by("name").values("id", "name")))
+
+
+def workspace_id(value):
+    import uuid
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        raise ValidationError("Choose a valid workspace.")
