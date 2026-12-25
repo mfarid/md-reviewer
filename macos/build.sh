@@ -36,5 +36,8 @@ ditto "$stage/app" "$app"
 mkdir "$stage/image"
 ditto "$app" "$stage/image/MD Reviewer.app"
 ln -s /Applications "$stage/image/Applications"
+mkdir "$stage/image/Command Line"
+install -m 755 macos/mdreviewer "$stage/image/Command Line/mdreviewer"
+install -m 755 "macos/Install mdreviewer.command" "$stage/image/Install mdreviewer.command"
 hdiutil create -ov -fs HFS+ -format UDZO -volname 'MD Reviewer' -srcfolder "$stage/image" "$output/MD-Reviewer-Apple-Silicon.dmg"
 (cd "$output" && shasum -a 256 MD-Reviewer-Apple-Silicon.dmg > SHA256SUMS)

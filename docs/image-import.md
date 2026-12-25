@@ -12,6 +12,8 @@ To paste an absolute file path, use **Open by path** or press **⌘O**. Enter th
 open -a "MD Reviewer" "/absolute/path/to/README.md"
 ```
 
+For a shorter command, double-click **Install mdreviewer.command** on the disk image and open a new Terminal window. Alternatively, install the launcher from the repository root with `install -m 755 macos/mdreviewer ~/.local/bin/mdreviewer`. This assumes `~/.local/bin` is on your PATH and the app is in Applications. Run `mdreviewer README.md` from the document folder or `mdreviewer "/absolute/path/to/My Notes.md"` from anywhere.
+
 Each open creates a new review in the last selected workspace. The first launch defaults to Personal. Use Documents to resume an existing review. The Mac app accepts UTF-8 .md, .markdown and .txt files up to 1 MiB. Path and Terminal imports store local images separately from the original text. The native reader loads up to 1 MiB of local image files per selection.
 
 To import a cloned repository, select **Choose folder with images**, choose the repository folder, then select the Markdown file if more than one exists. Relative image paths resolve from that Markdown file, including subfolders and parent folders within the selected tree. Only referenced images are embedded. Duplicate basenames in different folders are resolved using their full paths.

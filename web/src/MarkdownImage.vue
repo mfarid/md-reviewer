@@ -29,7 +29,7 @@ const safe = computed(() => /^(https?:\/\/|data:image\/(?:png|jpeg|gif|webp|avif
 function retry() { attempt.value = 0; retryKey.value++ }
 </script>
 <template>
-  <img v-if="safe && attempt < sources.length" :key="retryKey" :src="sources[attempt]" :alt="alt" :title="title" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="attempt++">
+  <img v-if="safe && attempt < sources.length" :key="retryKey" :src="sources[attempt]" :alt="alt" :title="title" :loading="resolved.startsWith('data:') ? 'eager' : 'lazy'" decoding="async" referrerpolicy="no-referrer" @error="attempt++">
   <span v-else class="image-fallback">[Image: {{ alt || 'no description' }} — {{ safe ? 'could not load' : src }}]
     <button v-if="safe" type="button" class="quiet" @click="retry">Retry image</button>
     <template v-else-if="images && imageBridge">

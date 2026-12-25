@@ -1,14 +1,26 @@
 # MD Reviewer
 
-**macOS preview 1.3.0 · Docker release 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
+**macOS preview 1.3.1 · Docker release 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
 
 MD Reviewer is an open-source Markdown review app that runs on your computer. Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
 
 ## Quick start
 
-On Apple Silicon, download the [standalone macOS preview](https://github.com/mfarid/md-reviewer/releases/tag/v1.3.0-macos-preview.1) and drag **MD Reviewer** into **Applications**. See the [Mac app guide](docs/macos-app-plan.md) for setup and workspace details.
+### Install on macOS (Apple Silicon)
 
-Press **⌘O** to paste an absolute path or run `open -a "MD Reviewer" "/path/to/README.md"`. Each open creates a new review in the last selected workspace. [Image import and file opening](docs/image-import.md) explains how to save local images for older reviews.
+1. Quit all copies of MD Reviewer. Download and open the [macOS disk image](https://github.com/mfarid/md-reviewer/releases/download/v1.3.1-macos-preview.1/MD-Reviewer-Apple-Silicon.dmg).
+2. Drag **MD Reviewer** into **Applications**. Launch it there. See the [Mac app guide](docs/macos-app-plan.md) for first-launch instructions.
+3. For Terminal access, double-click **Install mdreviewer.command** in the disk image. It installs the shortcut in `~/.local/bin` without administrator access. If needed, it offers to add that folder to your zsh or bash PATH.
+4. Open a new Terminal window and run either command with your own file.
+
+```sh
+mdreviewer README.md
+mdreviewer "/absolute/path/to/My Notes.md"
+```
+
+If macOS blocks the installer, open Terminal and run `bash "/Volumes/MD Reviewer/Install mdreviewer.command"` after verifying the [disk image checksum](https://github.com/mfarid/md-reviewer/releases/tag/v1.3.1-macos-preview.1). The standalone launcher is also in the disk image’s **Command Line** folder.
+
+Press **⌘O** to paste an absolute path in the app. Each path or Terminal open creates a new review in the last selected workspace. Use Documents to resume a review. For a review imported without its images, choose **Locate original Markdown** once to save them. See [Image import and file opening](docs/image-import.md).
 
 ### Run from source with Docker
 

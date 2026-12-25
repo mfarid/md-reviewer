@@ -5,7 +5,7 @@ import { repository, csrf, type DocumentData } from './api'
 import RecentDocuments from './RecentDocuments.vue'
 import Reader from './Reader.vue'
 import sample from './sample.md?raw'
-import { embedImages, nearbyImages, replaceImages, imageBridge } from './images'
+import { embedImages, nearbyImages, imageBridge } from './images'
 declare global {
   interface Window {
     openMarkdown: (source: string, filename: string) => Promise<string>
@@ -15,14 +15,17 @@ declare global {
 const desktop = window.webkit?.messageHandlers?.desktop
 const imageInput = ref<HTMLInputElement>()
 const imageCount = ref(0)
+let importedImages: Record<string, string> = {}
 async function attachImages() {
   const files = Array.from(imageInput.value?.files || [])
   if (imageInput.value) imageInput.value.value = ''
   await run(async () => {
     const { source: text, count: attached } = await embedImages(source.value, files)
     if (!attached) throw Error('No selected image names match relative image links in this Markdown.')
+    const existing = importedImages
     changeSource(text, filename.value)
-    imageCount.value = attached
+    importedImages = existing
+    imageCount.value = attached + Object.keys(existing).length
   })
 }
 
@@ -77,6 +80,7 @@ const input = ref<HTMLInputElement>()
 let requestId = crypto.randomUUID()
 
 function changeSource(value: string, name = '') {
+  importedImages = {}
   imageCount.value = 0
   source.value = value
   filename.value = name
@@ -104,9 +108,8 @@ function pick() {
     changeSource(text, file.name)
     if (imageBridge) {
       const images = await nearbyImages(text)
-      const result = replaceImages(text, images)
-      changeSource(result.source, file.name)
-      imageCount.value = result.count
+      importedImages = Object.fromEntries(images)
+      imageCount.value = images.size
     }
   })
 }
@@ -127,7 +130,7 @@ function restore() {
 function openDocument(id?: string) {
   if (id && source.value && !confirm('Discard the current import?')) return
   run(async () => {
-    current.value = id ? await repository.get(id) : await repository.create(source.value, filename.value, requestId, workspace.value)
+    current.value = id ? await repository.get(id) : await repository.create(source.value, filename.value, requestId, workspace.value, importedImages)
     changeSource('')
     history.pushState(null, '', '#' + current.value.id)
     window.scrollTo(0, 0)
@@ -225,7 +228,7 @@ onBeforeUnmount(() => {
         <textarea aria-label="Markdown" :value="source" :readonly="!!filename || busy"
           placeholder="Paste Markdown or plain text here…" spellcheck="false"
           @input="changeSource(($event.target as HTMLTextAreaElement).value)"></textarea>
-        <div class="row"><button type="button" class="quiet" :disabled="busy || !source" @click="imageInput?.click()">Attach companion images</button><small v-if="imageCount">{{ imageCount }} images embedded</small></div>
+        <div class="row"><button type="button" class="quiet" :disabled="busy || !source" @click="imageInput?.click()">Attach companion images</button><small v-if="imageCount">{{ imageCount }} images included</small></div>
         <input ref="imageInput" type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.svg" @change="attachImages">
         <p class="hint">Markdown or UTF-8 text · Up to 1 MiB including embedded images</p>
         <p class="hint">Use <code>## Heading</code> for each review section. Plain text works too.</p>

@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo 'Usage: mdreviewer FILE.md' >&2
+    exit 2
+fi
+case "$1" in
+    -h|--help) echo 'Usage: mdreviewer FILE.md'; exit 0 ;;
+    /*) file=$1 ;;
+    *) file=$PWD/$1 ;;
+esac
+if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+    echo "mdreviewer: cannot read file: $file" >&2
+    exit 1
+fi
+app="/Applications/MD Reviewer.app"
+if [ ! -d "$app" ]; then
+    echo "Drag MD Reviewer into Applications first." >&2
+    exit 1
+fi
+# Launch Services may send a document to another running copy with the same bundle ID.
+if /bin/ps -ax -o comm= | /usr/bin/awk -v installed="$app/Contents/MacOS/MDReader" '
+    /\.app\/Contents\/MacOS\/MDReader$/ && $0 != installed { other=1 }
+    END { exit !other }'; then
+    echo "Quit the other copy of MD Reviewer, then run this command again." >&2
+    exit 1
+fi
+exec /usr/bin/open -a "$app" "$file"
