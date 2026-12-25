@@ -1,6 +1,6 @@
 # MD Reviewer
 
-**macOS preview 1.3.1 · Docker release 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
+**macOS preview 1.4.0 · Docker release 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
 
 MD Reviewer is an open-source Markdown review app that runs on your computer. Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
 
@@ -8,7 +8,7 @@ MD Reviewer is an open-source Markdown review app that runs on your computer. Re
 
 ### Install on macOS (Apple Silicon)
 
-1. Quit all copies of MD Reviewer. Download and open the [macOS disk image](https://github.com/mfarid/md-reviewer/releases/download/v1.3.1-macos-preview.1/MD-Reviewer-Apple-Silicon.dmg).
+1. Quit all copies of MD Reviewer. Download and open the [macOS disk image](https://github.com/mfarid/md-reviewer/releases/download/v1.4.0-macos-preview.1/MD-Reviewer-Apple-Silicon.dmg).
 2. Drag **MD Reviewer** into **Applications**. Launch it there. See the [Mac app guide](docs/macos-app-plan.md) for first-launch instructions.
 3. For Terminal access, double-click **Install mdreviewer.command** in the disk image. It installs the shortcut in `~/.local/bin` without administrator access. If needed, it offers to add that folder to your zsh or bash PATH.
 4. Open a new Terminal window and run either command with your own file.
@@ -18,9 +18,9 @@ mdreviewer README.md
 mdreviewer "/absolute/path/to/My Notes.md"
 ```
 
-If macOS blocks the installer, open Terminal and run `bash "/Volumes/MD Reviewer/Install mdreviewer.command"` after verifying the [disk image checksum](https://github.com/mfarid/md-reviewer/releases/tag/v1.3.1-macos-preview.1). The standalone launcher is also in the disk image’s **Command Line** folder.
+If macOS blocks the installer, open Terminal and run `bash "/Volumes/MD Reviewer/Install mdreviewer.command"` after verifying the [disk image checksum](https://github.com/mfarid/md-reviewer/releases/tag/v1.4.0-macos-preview.1). The standalone launcher is also in the disk image’s **Command Line** folder.
 
-Press **⌘O** to paste an absolute path in the app. Each path or Terminal open creates a new review in the last selected workspace. Use Documents to resume a review. For a review imported without its images, choose **Locate original Markdown** once to save them. See [Image import and file opening](docs/image-import.md).
+Drop a Markdown file into the **New document** area or click **Choose file** to start reading immediately. Select **Open by path** or press **⌘O** to paste an absolute path in the app. Each path or Terminal open creates a new review in the last selected workspace. Use Documents to resume a review. For a review imported without its images, choose **Locate original Markdown** once to save them. See [Image import and file opening](docs/image-import.md).
 
 ### Run from source with Docker
 
@@ -34,7 +34,7 @@ docker compose up --build --wait
 docker compose exec app python manage.py create_local_user
 ```
 
-Choose a local username and password, then open [MD Reviewer](http://127.0.0.1:8080/). Select **Try example** to start a review. Public registration is disabled. Keep the generated `.env` file private and preserve it for restarts.
+Choose a local username and password, then open [MD Reviewer](http://127.0.0.1:8080/). Drop a Markdown file on **New document** or select **Choose file**. Public registration is disabled. Keep the generated `.env` file private and preserve it for restarts.
 
 ### Skip sign-in on your machine
 
@@ -48,7 +48,7 @@ Search **Recent documents** by title or select **Include document text**. In the
 
 ## Review and submit feedback
 
-1. Paste text or choose a UTF-8 file up to 1 MiB and 5,000 sections. Select **Open document**. Plain text works. A leading `# Title` names the document, each `## Heading` starts a section, and introductory text gets its own section. If there are no H2s, the shallowest remaining heading level is used. Use **Try example** for a walkthrough.
+1. Drop a UTF-8 file onto **New document** or click **Choose file**. The review opens immediately. Use **Open folder** for Markdown with local images. If the folder has several Markdown files, select one from the list. Files can be up to 1 MiB and 5,000 sections. A leading `# Title` names the document, each `## Heading` starts a section, and introductory text gets its own section. If there are no H2s, the shallowest remaining heading level is used.
 2. Use the outline to search and filter. Choose **Comment** for the whole section or the speech bubble beside a paragraph for a quote. Select **Change request** or **Private note**. **Draft saved** means you can resume later. Press **Save comment** or Cmd/Ctrl+Enter to include a request in feedback.
 3. Choose **Preview feedback** at any time. Inspect the exact Markdown and use **Copy feedback** or **Download Markdown**. Only open change requests appear. The full original is optional. Paste the result into a local editor or a chat of your choice. If you use a hosted service, anything you paste leaves your Mac. Nothing is sent automatically.
 4. Choose **Add revision** to edit a copy, paste the full revised Markdown, or import a file. Use **Preview revision** for a change report before saving. The local editor autosaves separately. Pasted and imported revisions stay temporary until you save the version. Canceling an import leaves your autosaved copy in place.
@@ -129,4 +129,4 @@ Project contact is [farid.iflex@gmail.com](mailto:farid.iflex@gmail.com).
 
 Choose or create a named workspace on the Documents page. Existing documents are placed in **Personal**. Each workspace has its own searchable library, with 20 documents per page; text search includes the current revision. Use **Move to…** to reorganize documents and **Remove** to delete a document and its review history after confirmation. Original files on disk are untouched. JSON document backups can be restored into the selected workspace.
 
-Markdown images support HTTP/HTTPS URLs and embedded PNG, JPEG, GIF, WebP, AVIF and SVG images. On macOS, **Choose file** automatically includes images beside the Markdown or in subfolders. In an existing review, **Locate original Markdown** saves missing images with that version. Use **Choose folder with images**, select the cloned repository folder, then choose its Markdown file; images are resolved relative to that file and embedded in the imported copy. Alternatively, choose the Markdown first and then **Attach companion images**; unique matching image filenames are embedded. The 1 MiB document limit includes embedded images. Remote images need network access. Fenced `mermaid` blocks render locally, with source available when syntax is invalid. Tables use content-based column widths, wrap long values and scroll within the reader when needed. Closing both panels expands the reader across the available width.
+Markdown images support HTTP/HTTPS URLs and embedded PNG, JPEG, GIF, WebP, AVIF and SVG images. On macOS, **Choose file** automatically includes images beside the Markdown or in subfolders. In an existing review, **Locate original Markdown** saves missing images with that version. In a browser, use **Open folder** to include local images. The reader resolves image paths relative to the selected document. The 1 MiB document limit includes embedded images. Remote images need network access. Fenced `mermaid` blocks render locally, with source available when syntax is invalid. Tables use content-based column widths, wrap long values and scroll within the reader when needed. Closing both panels expands the reader across the available width.

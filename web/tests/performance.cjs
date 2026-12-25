@@ -9,9 +9,13 @@ module.exports = async function measure(page) {
   assert.equal(Buffer.byteLength(source), 102400)
   const samples = []
   const click = name => page.getByRole('button', { name }).first().click()
-  const measure = (control, selector) => control.evaluate((button, selector) => {
+  const measure = (control, selector, text) => control.evaluate((button, [selector, text]) => {
     const start = performance.now()
-    button.click()
+    if (text) {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([text], 'timing.md', {type:'text/markdown'}))
+      button.dispatchEvent(new DragEvent('drop', {dataTransfer:transfer}))
+    } else button.click()
     return new Promise((resolve, reject) => {
       function check() {
         if (document.querySelector(selector)) requestAnimationFrame(() => resolve(performance.now() - start))
@@ -20,17 +24,13 @@ module.exports = async function measure(page) {
       }
       check()
     })
-  }, selector)
+  }, [selector, text])
   const button = name => page.getByRole('button', { name }).first()
   for (let run = 0; run <= 6; run++) {
     const worst = run === 6
     const original = worst ? 'repeat\n'.repeat(6000) : source
     const revision = worst ? 'other\n'.repeat(6000) : source.replace('30 days', '90 days')
-    await page.locator('input[accept*=".md"]').setInputFiles({
-      name: 'timing.md', mimeType: 'text/markdown', buffer: Buffer.from(original),
-    })
-    await page.locator('.file').waitFor()
-    const outline = await measure(button('Open document'), worst ? '#section-0' : 'nav button[aria-current]:nth-last-child(100)')
+    const outline = await measure(page.locator('.drop-zone'), worst ? '#section-0' : 'nav button[aria-current]:nth-last-child(100)', original)
     const change = worst ? 0 : await measure(page.locator('nav button[aria-current]').last(), '#section-99')
     await click('Add revision')
     await page.locator('dialog input[type=file]').setInputFiles({

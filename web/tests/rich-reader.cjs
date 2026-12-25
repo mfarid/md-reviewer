@@ -12,8 +12,11 @@ const base = process.env.REVIEW_URL || 'http://127.0.0.1:5299';
  await page.getByRole('button',{name:'New workspace',exact:true}).click();
  await page.getByLabel('Workspace',{exact:true}).selectOption({label:'Browser project'});
  const source='# Rich rendering\n\n## Visuals\n\n![tiny](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6iQAAAAASUVORK5CYII=)\n\n```mermaid\nflowchart LR\n A[Import] --> B[Review]\n```\n\n| Short | Description |\n|---|---|\n| Yes | '+ 'long-value'.repeat(30)+' |\n';
- await page.getByRole('textbox',{name:'Markdown',exact:true}).fill(source);
- await page.getByRole('button',{name:'Open document'}).click();
+ await page.locator('.drop-zone').evaluate((zone,text)=>{
+   const dataTransfer=new DataTransfer();
+   dataTransfer.items.add(new File([text],'rich.md',{type:'text/markdown'}));
+   zone.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
+ },source);
  await page.locator('.mermaid-chart img').waitFor({timeout:30000});
  await page.waitForFunction(()=>[...document.querySelectorAll('.prose img')].every(i=>i.complete && i.naturalWidth>0));
  await page.getByRole('button',{name:'Focus',exact:true}).click();

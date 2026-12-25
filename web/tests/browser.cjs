@@ -35,7 +35,7 @@ async function test() {
     await label('Username').fill('pilot')
     await label('Password').fill(process.env.REVIEW_PASSWORD)
     await click('Sign in')
-    await label('Markdown').waitFor()
+    await page.locator('.drop-zone').waitFor()
     const session = (await context.cookies()).find(c => c.name === 'sessionid')
     assert.ok(session.httpOnly && session.sameSite === 'Strict')
     if (process.env.REVIEW_PERF) return await require('./performance.cjs')(page)
@@ -43,7 +43,6 @@ async function test() {
       name: 'review.md', mimeType: 'text/markdown', buffer: Buffer.from(source),
     })
     await upload('# Plan\nIntro text.\n\n## Details\nKeep the records for 30 days.')
-    await click('Open document')
     await click('Mark reviewed')
     await show('1 of 2 reviewed · 0 need changes · 1 pending')
     await page.locator('nav .state-icon.reviewed').waitFor()
@@ -165,8 +164,7 @@ async function test() {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.setViewportSize({width:1400,height:900})
     await page.getByRole('link',{name:'Documents'}).click()
-    await label('Markdown').fill(await fs.readFile('web/tests/fixtures/verify-v1.md','utf8'))
-    await click('Open document')
+    await upload(await fs.readFile('web/tests/fixtures/verify-v1.md','utf8'))
     await click('Mark reviewed')
     await show('1 of 3 reviewed · 0 need changes · 2 pending')
     await click('Next pending')
@@ -237,7 +235,6 @@ async function test() {
     await upload('# CanarySource5\n[link](https://example.invalid/) ![image](https://example.invalid/image)\n' +
       '<iframe src="https://example.invalid/"></iframe><script>window.executed=true</script>\n' +
       '[unsafe](javascript:alert(1))\n\n```html\n<img src="https://example.invalid/">\n```')
-    await click('Open document')
     await show('Copy URL')
     assert.equal(await page.locator('article :is(iframe, img, a, script)').count(), 0)
     assert.equal(await page.evaluate(() => window.executed), undefined)

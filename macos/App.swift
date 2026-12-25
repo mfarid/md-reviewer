@@ -1,6 +1,22 @@
 import AppKit
 import WebKit
 
+// WebKit gives JS the dropped file but omits its directory. Retain the Finder
+// URL for the same one-shot image lookup used by the file picker.
+final class DocumentWebView: WKWebView {
+    var receiveDrop: ((URL?) -> Void)?
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        let file = urls?.count == 1 ? urls?.first : nil
+        receiveDrop?(file)
+        let accepted = super.performDragOperation(sender)
+        if !accepted { receiveDrop?(nil) }
+        return accepted
+    }
+}
+
 final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
     var selectedMarkdown: URL?
     var pending = [URL]()
@@ -79,7 +95,12 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "desktop")
         config.websiteDataStore = .nonPersistent()
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "localImages")
-        web = WKWebView(frame: .zero, configuration: config)
+        let reader = DocumentWebView(frame: .zero, configuration: config)
+        reader.receiveDrop = { [weak self] url in
+            guard let self, !self.opening else { return }
+            self.selectedMarkdown = url
+        }
+        web = reader
         web.navigationDelegate = self
         web.uiDelegate = self
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),

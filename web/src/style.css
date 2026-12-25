@@ -1,4 +1,4 @@
-.sitebar, .sitebar form, .row, .file { display: flex; align-items: center; gap: 12px }
+.sitebar, .sitebar form, .row { display: flex; align-items: center; gap: 12px }
 .sitebar { min-height: 72px; padding: 0 4%; background: white; border-bottom: 1px solid var(--line); font-size: 14px }
 .sitebar form { border-left: 1px solid var(--line); padding-left: 23px; margin-left: 12px }
 .local { margin-left: auto; color: var(--muted) }
@@ -8,18 +8,29 @@
 .eyebrow { text-transform: uppercase; color: var(--accent); font: 600 11px/1.5 ui-monospace, monospace; letter-spacing: .13em; margin: 0 0 11px }
 .columns { display: grid; align-items: start; grid-template-columns: 1.7fr 1fr; gap: 5%; margin-top: 32px }
 .import { padding: 24px 28px }
-.import textarea { margin-top: 16px; min-height: 260px; padding: 18px; font: 14px/1.65 ui-monospace, monospace; background: #fcfcfa }
-.import .row:first-child button { border: 1px solid var(--line); padding: 7px 13px }
-.import .row:last-child { margin-top: 23px }
-.file { padding: 4px 10px; background: var(--mint); margin-top: 16px; border-radius: 6px; overflow-wrap: anywhere }
-.file button { margin-left: auto }
+.drop-zone {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  margin: 18px 0 10px; padding: 32px 12px; border: 1.5px dashed #a8bdb3;
+  border-radius: 12px; background: #f8fbf9;
+}
+.drop-zone > svg { color: var(--accent); margin-bottom: 12px }
+.drop-zone strong { font-size: 17px; font-weight: 600 }
+.drop-zone small { margin: 4px 0 18px }
+.drop-zone .primary { padding: 8px 21px }
+.drop-zone.dragging { border-color: var(--accent); background: var(--mint) }
+.drop-zone.dragging > * { pointer-events: none }
+.import-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between }
+.import-actions button { white-space: nowrap; min-height: 36px }
+.import-actions kbd { font: 12px system-ui; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px }
+.folder-choice { display: grid; gap: 6px; margin-top: 14px; font-weight: 500 }
+.folder-choice select { width: 100%; min-width: 0; font: inherit; padding: 9px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 8px }
 .hint, small, .count { font-size: 13px; color: var(--muted) }
 .hint { margin-top: 9px }
 .recent .empty { display: grid; justify-items: center; text-align: center; padding: 45px 10px; gap: 9px }
 .recent .empty svg { color: #7a958b; margin-bottom: 5px }
 .recent .empty p { color: var(--muted); max-width: 27ch; font-size: 14px }
 .recent-item { display: block; width: 100%; text-align: left; padding: 16px 6px; border-bottom: 1px solid var(--line); border-radius: 0 }
-.recent-item > svg, .import h2 svg, .comments h2 svg { width: 21px; height: 21px; color: var(--accent) }
+.recent-item > svg, .comments h2 svg { width: 21px; height: 21px; color: var(--accent) }
 .recent-item strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; font-weight: 550 }
 .recent-item small { font-weight: 400; margin-top: 4px }
 .count { margin-left: auto; gap: 4px }
@@ -67,7 +78,6 @@ pre code { padding: 0 }
   .sitebar form { border: 0; padding: 0; margin: 0 }
   .library { margin: 34px auto }
   .import, .reading, .full { padding: 16px }
-  .import .row { flex-wrap: wrap; gap: 6px }
   .primary { padding: 10px 12px }
   .recent, .comments { margin: 28px 0 }
   .toolbar { gap: 2px }

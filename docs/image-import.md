@@ -2,7 +2,7 @@
 
 Markdown images can use remote HTTP/HTTPS URLs or embedded PNG, JPEG, GIF, WebP, AVIF and SVG images. SVG is rendered through an image element, never inserted into the page as markup.
 
-On macOS, **Choose file** includes images beside the selected Markdown file or in subfolders. The app skips hidden paths, parent paths and links outside that directory.
+On macOS, dropping a file from Finder or using **Choose file** includes images beside the selected Markdown file or in subfolders. The app skips hidden paths, parent paths and links outside that directory.
 
 For an existing review, choose **Locate original Markdown** once and select the Markdown file. MD Reviewer stores missing images with that version, including in JSON backups. You can move the original folder afterward.
 
@@ -16,8 +16,6 @@ For a shorter command, double-click **Install mdreviewer.command** on the disk i
 
 Each open creates a new review in the last selected workspace. The first launch defaults to Personal. Use Documents to resume an existing review. The Mac app accepts UTF-8 .md, .markdown and .txt files up to 1 MiB. Path and Terminal imports store local images separately from the original text. The native reader loads up to 1 MiB of local image files per selection.
 
-To import a cloned repository, select **Choose folder with images**, choose the repository folder, then select the Markdown file if more than one exists. Relative image paths resolve from that Markdown file, including subfolders and parent folders within the selected tree. Only referenced images are embedded. Duplicate basenames in different folders are resolved using their full paths.
+To import a cloned repository, select **Open folder**, choose the repository folder, then select the Markdown file if more than one exists. Relative image paths resolve from that Markdown file, including subfolders and parent folders within the selected tree. Only referenced images are embedded. Duplicate basenames in different folders are resolved using their full paths.
 
-Alternatively, use **Choose file** followed by **Attach companion images**. This matches unique filenames; select the folder instead if different images share a filename.
-
-For folder and companion imports the 1 MiB limit includes embedded images. Remote images require network access. Failed Wikimedia thumbnails retry the original image automatically. Other failures offer **Retry image**.
+For folder imports the 1 MiB limit includes embedded images. Remote images require network access. Failed Wikimedia thumbnails retry the original image automatically. Other failures offer **Retry image**.

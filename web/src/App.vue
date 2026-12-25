@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { ArrowRight, BookOpen, ChevronDown, FileText, FileUp, LogOut, Monitor, Plus, X } from '@lucide/vue'
+import { ChevronDown, FolderOpen, FileUp, LogOut, Monitor, Plus, Route } from '@lucide/vue'
 import { repository, csrf, type DocumentData } from './api'
 import RecentDocuments from './RecentDocuments.vue'
 import Reader from './Reader.vue'
-import sample from './sample.md?raw'
-import { embedImages, nearbyImages, imageBridge } from './images'
+import { embedImages, nearbyImages } from './images'
 declare global {
   interface Window {
     openMarkdown: (source: string, filename: string) => Promise<string>
@@ -13,44 +12,21 @@ declare global {
   }
 }
 const desktop = window.webkit?.messageHandlers?.desktop
-const imageInput = ref<HTMLInputElement>()
-const imageCount = ref(0)
-let importedImages: Record<string, string> = {}
-async function attachImages() {
-  const files = Array.from(imageInput.value?.files || [])
-  if (imageInput.value) imageInput.value.value = ''
-  await run(async () => {
-    const { source: text, count: attached } = await embedImages(source.value, files)
-    if (!attached) throw Error('No selected image names match relative image links in this Markdown.')
-    const existing = importedImages
-    changeSource(text, filename.value)
-    importedImages = existing
-    imageCount.value = attached + Object.keys(existing).length
-  })
-}
-
+const dragging = ref(false)
 const folderInput = ref<HTMLInputElement>()
 const folderMarkdown = shallowRef<File[]>([])
 const folderFiles = shallowRef<File[]>([])
 async function pickFolder() {
+  error.value = ''
   folderFiles.value = Array.from(folderInput.value?.files || [])
   if (folderInput.value) folderInput.value.value = ''
   folderMarkdown.value = folderFiles.value.filter(file => /\.(md|markdown)$/i.test(file.name))
-  if (folderMarkdown.value.length === 1) await importFolderMarkdown(folderMarkdown.value[0])
-  else if (!folderMarkdown.value.length) error.value = 'No Markdown files found in this folder.'
-}
-async function importFolderMarkdown(file: File) {
-  await run(async () => {
-    if (file.size > 1024 * 1024) throw Error('Choose a file up to 1 MiB.')
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-    const result = await embedImages(text, folderFiles.value, file.webkitRelativePath)
-    changeSource(result.source, file.name)
-    imageCount.value = result.count
-    folderMarkdown.value = []
+  if (folderMarkdown.value.length === 1) await importFile(folderMarkdown.value[0], true)
+  else if (!folderMarkdown.value.length) {
     folderFiles.value = []
-  })
+    error.value = 'No Markdown files found in this folder.'
+  }
 }
-
 defineProps<{ username: string, localMode: boolean }>()
 const current = shallowRef<DocumentData>()
 const workspaces = ref<{id: string; name: string}[]>([])
@@ -70,23 +46,11 @@ function selectWorkspace() {
   void desktop?.postMessage(workspace.value)
 }
 
-const source = ref('')
-const filename = ref('')
 const busy = ref(false)
 const error = ref('')
 const dirty = ref(false)
 const backupInput = ref<HTMLInputElement>()
 const input = ref<HTMLInputElement>()
-let requestId = crypto.randomUUID()
-
-function changeSource(value: string, name = '') {
-  importedImages = {}
-  imageCount.value = 0
-  source.value = value
-  filename.value = name
-  requestId = crypto.randomUUID()
-  error.value = ''
-}
 async function run(task: () => Promise<void>) {
   busy.value = true
   error.value = ''
@@ -94,47 +58,59 @@ async function run(task: () => Promise<void>) {
   catch (e) { error.value = (e as Error).message }
   finally { busy.value = false }
 }
-function pick() {
-  const file = input.value?.files?.[0]
-  if (!file) return
-  input.value!.value = ''
-  run(async () => {
+function showDocument(doc: DocumentData) {
+  folderMarkdown.value = []
+  folderFiles.value = []
+  current.value = doc
+  history.pushState(null, '', '#' + doc.id)
+  window.scrollTo(0, 0)
+}
+async function createReview(text: string, name: string, folder = false) {
+  const images = folder ? {} : Object.fromEntries(await nearbyImages(text))
+  showDocument(await repository.create(text, name, crypto.randomUUID(), workspace.value, images))
+}
+function importFile(file: File, folder = false) {
+  if (busy.value) return
+  return run(async () => {
+    if (!/\.(md|markdown|txt)$/i.test(file.name)) throw Error('Choose a .md, .markdown or .txt file.')
     if (file.size > 1024 * 1024) throw Error('Choose a file up to 1 MiB.')
     let text
     try {
       text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
     } catch { throw Error('Choose a UTF-8 Markdown or plain text file.') }
     if (!text.trim() || text.includes('\0')) throw Error('Choose a nonempty text file.')
-    changeSource(text, file.name)
-    if (imageBridge) {
-      const images = await nearbyImages(text)
-      importedImages = Object.fromEntries(images)
-      imageCount.value = images.size
-    }
+    if (folder) text = (await embedImages(text, folderFiles.value, file.webkitRelativePath)).source
+    await createReview(text, file.name, folder)
   })
+}
+function pick() {
+  const file = input.value?.files?.[0]
+  if (!file) return
+  input.value!.value = ''
+  importFile(file)
+}
+function drop(event: DragEvent) {
+  dragging.value = false
+  if (busy.value) return
+  const files = event.dataTransfer?.files
+  if (files?.length !== 1) {
+    error.value = 'Drop one file at a time, or use Open folder.'
+    return
+  }
+  importFile(files[0])
 }
 function restore() {
   const file = backupInput.value?.files?.[0]
   if (!file) return
   backupInput.value!.value = ''
-  if (source.value && !confirm('Discard the current import?')) return
   run(async () => {
     if (file.size > 20 * 1024 * 1024) throw Error('Choose a JSON backup up to 20 MiB.')
-    current.value = await repository.restore(file)
-    current.value = await repository.move(current.value, workspace.value)
-    changeSource('')
-    history.pushState(null, '', '#' + current.value.id)
-    window.scrollTo(0, 0)
+    const doc = await repository.restore(file)
+    showDocument(await repository.move(doc, workspace.value))
   })
 }
-function openDocument(id?: string) {
-  if (id && source.value && !confirm('Discard the current import?')) return
-  run(async () => {
-    current.value = id ? await repository.get(id) : await repository.create(source.value, filename.value, requestId, workspace.value, importedImages)
-    changeSource('')
-    history.pushState(null, '', '#' + current.value.id)
-    window.scrollTo(0, 0)
-  })
+function openDocument(id: string) {
+  run(async () => showDocument(await repository.get(id)))
 }
 async function load() {
   const id = location.hash.slice(1)
@@ -152,20 +128,16 @@ async function load() {
   })
 }
 function warn(event: BeforeUnloadEvent) {
-  if (dirty.value || source.value) { event.preventDefault(); event.returnValue = true }
+  if (dirty.value) { event.preventDefault(); event.returnValue = true }
 }
 onMounted(() => {
   const loaded = load()
   window.openMarkdown = async (text, name) => {
     await loaded
-    if (busy.value || dirty.value || source.value) return 'Finish the current edit or import first.'
+    if (busy.value || dirty.value) return 'Finish the current edit or import first.'
     busy.value = true
     try {
-      const images = await nearbyImages(text)
-      current.value = await repository.create(text, name, crypto.randomUUID(), workspace.value, Object.fromEntries(images))
-      changeSource('')
-      history.pushState(null, '', '#' + current.value.id)
-      window.scrollTo(0, 0)
+      await createReview(text, name)
       return ''
     } catch (e) { return (e as Error).message }
     finally { busy.value = false }
@@ -206,39 +178,29 @@ onBeforeUnmount(() => {
       <input type="file" hidden ref="backupInput" accept=".json,application/json" @change="restore">
     </div>
     <div class="columns">
-      <form class="card import" @submit.prevent="openDocument()">
-        <div class="row">
-          <h2><Plus />New document</h2>
-          <button class="quiet" type="button" :disabled="busy" @click="input?.click()"><FileUp /> Choose file</button>
-          <button class="quiet" type="button" :disabled="busy" @click="folderInput?.click()">Choose folder with images</button>
-          <button v-if="desktop" class="quiet" type="button" :disabled="busy || !!source" @click="desktop.postMessage('path')">Open by path…</button>
-          <input ref="folderInput" hidden type="file" webkitdirectory multiple @change="pickFolder">
-          <input ref="input" hidden type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" @change="pick">
+      <section class="card import" aria-labelledby="import-title" :aria-busy="busy">
+        <h2 id="import-title">New document</h2>
+        <div class="drop-zone" :class="{ dragging }"
+          @dragover.prevent="dragging = !busy" @dragleave="dragging = false" @drop.prevent="drop">
+          <FileUp :size="32" :stroke-width="1.65" aria-hidden="true" />
+          <strong>{{ dragging ? 'Release to open' : 'Drop a Markdown file here' }}</strong>
+          <small>.md, .markdown or .txt · Up to 1 MiB</small>
+          <button class="primary" :disabled="busy" @click="input?.click()">Choose file</button>
         </div>
-        <label v-if="folderMarkdown.length">Choose Markdown in this folder
-          <select @change="importFolderMarkdown(folderMarkdown[Number(($event.target as HTMLSelectElement).value)])">
+        <input ref="input" hidden type="file" accept=".md,.markdown,.txt" @change="pick">
+        <input ref="folderInput" hidden type="file" webkitdirectory multiple @change="pickFolder">
+        <div class="import-actions">
+          <button class="quiet" :disabled="busy" @click="folderInput?.click()"><FolderOpen />Open folder</button>
+          <button v-if="desktop" class="quiet" :disabled="busy" @click="desktop.postMessage('path')"><Route />Open by path <kbd>⌘O</kbd></button>
+        </div>
+        <label v-if="folderMarkdown.length > 1" class="folder-choice">Choose a Markdown file
+          <select :disabled="busy" @change="importFile(folderMarkdown[Number(($event.target as HTMLSelectElement).value)], true)">
             <option disabled selected>Select a file…</option>
-            <option v-for="(file, index) in folderMarkdown" :key="file.webkitRelativePath" :value="index">{{ file.webkitRelativePath }}</option>
+            <option v-for="(file, i) in folderMarkdown" :key="file.webkitRelativePath" :value="i">{{ file.webkitRelativePath }}</option>
           </select>
         </label>
-        <div v-if="filename" class="file">
-          <FileText />{{ filename }}
-          <button type="button" class="quiet" aria-label="Remove file" @click="changeSource('')"><X /></button>
-        </div>
-        <textarea aria-label="Markdown" :value="source" :readonly="!!filename || busy"
-          placeholder="Paste Markdown or plain text here…" spellcheck="false"
-          @input="changeSource(($event.target as HTMLTextAreaElement).value)"></textarea>
-        <div class="row"><button type="button" class="quiet" :disabled="busy || !source" @click="imageInput?.click()">Attach companion images</button><small v-if="imageCount">{{ imageCount }} images included</small></div>
-        <input ref="imageInput" type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.svg" @change="attachImages">
-        <p class="hint">Markdown or UTF-8 text · Up to 1 MiB including embedded images</p>
-        <p class="hint">Use <code>## Heading</code> for each review section. Plain text works too.</p>
         <p v-if="error" role="alert">{{ error }}</p>
-        <div class="row">
-          <button type="button" class="quiet" :disabled="busy" @click="!source && changeSource(sample)" v-if="!source"><BookOpen /> Try example</button>
-          <button type="button" class="quiet" :disabled="busy" v-else @click="changeSource('')">Clear</button>
-          <button class="primary" :disabled="busy || !source.trim()">Open document <ArrowRight /></button>
-        </div>
-      </form>
+      </section>
       <RecentDocuments v-if="workspace" :key="workspace" :workspace="workspace" :workspaces="workspaces" :busy="busy" @open="openDocument" />
     </div>
   </main>
