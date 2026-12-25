@@ -1,12 +1,14 @@
 # MD Reviewer
 
-**Version 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
+**macOS preview 1.3.0 · Docker release 1.1.0** · [MIT license](LICENSE) · [Reader guide](docs/reader-improvements.md) · [Offline installation and recovery](docs/offline.md) · [Release checks](docs/release-1.1.0.md) · [Review plan](review-tool-plan.md)
 
 MD Reviewer is an open-source Markdown review app that runs on your computer. Read Markdown, collect change requests, copy feedback and compare revisions without an AI account. The original file stays untouched.
 
 ## Quick start
 
-On Apple Silicon, download the [standalone macOS preview](https://github.com/mfarid/md-reviewer/releases/tag/v1.1.0-macos-preview.2) and drag **MD Reviewer** into **Applications**. See the [Mac app guide](docs/macos-app-plan.md) for setup and workspace details.
+On Apple Silicon, download the [standalone macOS preview](https://github.com/mfarid/md-reviewer/releases/tag/v1.3.0-macos-preview.1) and drag **MD Reviewer** into **Applications**. See the [Mac app guide](docs/macos-app-plan.md) for setup and workspace details.
+
+Press **⌘O** to paste an absolute path or run `open -a "MD Reviewer" "/path/to/README.md"`. Each open creates a new review in the last selected workspace. [Image import and file opening](docs/image-import.md) explains how to save local images for older reviews.
 
 ### Run from source with Docker
 
@@ -115,4 +117,4 @@ Project contact is [farid.iflex@gmail.com](mailto:farid.iflex@gmail.com).
 
 Choose or create a named workspace on the Documents page. Existing documents are placed in **Personal**. Each workspace has its own searchable library, with 20 documents per page; text search includes the current revision. Use **Move to…** to reorganize documents and **Remove** to delete a document and its review history after confirmation. Original files on disk are untouched. JSON document backups can be restored into the selected workspace.
 
-Markdown images support HTTP/HTTPS URLs and embedded PNG, JPEG, GIF, WebP and AVIF images. For relative paths, choose the Markdown first and then **Attach companion images**; matching image filenames are embedded in the imported copy. The 1 MiB document limit includes embedded images. Remote images need network access. Fenced `mermaid` blocks render locally, with source available when syntax is invalid. Tables use content-based column widths, wrap long values and scroll within the reader when needed. Closing both panels expands the reader across the available width.
+Markdown images support HTTP/HTTPS URLs and embedded PNG, JPEG, GIF, WebP, AVIF and SVG images. On macOS, **Choose file** automatically includes images beside the Markdown or in subfolders. In an existing review, **Locate original Markdown** saves missing images with that version. Use **Choose folder with images**, select the cloned repository folder, then choose its Markdown file; images are resolved relative to that file and embedded in the imported copy. Alternatively, choose the Markdown first and then **Attach companion images**; unique matching image filenames are embedded. The 1 MiB document limit includes embedded images. Remote images need network access. Fenced `mermaid` blocks render locally, with source available when syntax is invalid. Tables use content-based column widths, wrap long values and scroll within the reader when needed. Closing both panels expands the reader across the available width.

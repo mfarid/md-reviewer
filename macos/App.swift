@@ -1,7 +1,68 @@
 import AppKit
 import WebKit
 
-final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
+    var selectedMarkdown: URL?
+    var pending = [URL]()
+    var ready = false
+    var opening = false
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        pending.append(contentsOf: urls)
+        openNext()
+    }
+
+    func openNext() {
+        guard ready, !opening, !pending.isEmpty else { return }
+        let file = pending.removeFirst()
+        guard file.isFileURL, ["md", "markdown", "txt"].contains(file.pathExtension.lowercased()),
+              let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              info.isRegularFile == true, let size = info.fileSize, size <= 1024 * 1024,
+              let data = try? Data(contentsOf: file), data.count == size,
+              let source = String(data: data, encoding: .utf8) else {
+            showOpenError("Choose a readable UTF-8 .md, .markdown or .txt file up to 1 MiB.")
+            return
+        }
+        opening = true
+        selectedMarkdown = file
+        web.callAsyncJavaScript("return await window.openMarkdown(source, filename)",
+            arguments: ["source": source, "filename": file.lastPathComponent], in: nil, in: .page) { result in
+            self.opening = false
+            self.selectedMarkdown = nil
+            switch result {
+            case .success(let value):
+                if let error = value as? String, !error.isEmpty { self.showOpenError(error) }
+                else { self.openNext() }
+            case .failure: self.showOpenError("Please try opening the file again.")
+            }
+        }
+    }
+
+    func showOpenError(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "Could not open document"
+        alert.informativeText = message
+        alert.beginSheetModal(for: window) { _ in self.openNext() }
+    }
+
+    @objc func openPath(_ sender: Any?) {
+        let alert = NSAlert()
+        alert.messageText = "Open by absolute path"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 430, height: 26))
+        field.placeholderString = "/Users/name/Documents/README.md"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Open")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            let path = (field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) as NSString).expandingTildeInPath
+            guard path.hasPrefix("/") else { self.showOpenError("Enter an absolute file path."); return }
+            self.pending.append(URL(fileURLWithPath: path))
+            self.openNext()
+        }
+    }
+
     let server = Process()
     let lifetime = Pipe()
     let startup = Pipe()
@@ -11,8 +72,13 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     let token = UUID().uuidString + UUID().uuidString
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let arg = CommandLine.arguments.dropFirst().first, !arg.hasPrefix("-"), pending.isEmpty {
+            pending.append(URL(fileURLWithPath: arg))
+        }
         let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "desktop")
         config.websiteDataStore = .nonPersistent()
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "localImages")
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -65,6 +131,21 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         NSApp.terminate(nil)
     }
 
+    @objc func showAbout(_ sender: Any?) {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let build = info["CFBundleVersion"] as? String ?? "Unknown"
+        let date = info["MDReviewerBuildDate"] as? String ?? "Unknown"
+        let credits = NSAttributedString(string: "Author: Farid (mfarid)\nBuild date: \(date)\nMIT License · github.com/mfarid/md-reviewer",
+            attributes: [.font: NSFont.systemFont(ofSize: 12)])
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "MD Reviewer",
+            .applicationVersion: version,
+            .version: build,
+            .credits: credits,
+        ])
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -84,6 +165,8 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     }
 
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+        ready = true
+        openNext()
         view.evaluateJavaScript("document.querySelector('.library h1')?.textContent") { value, _ in
             if value as? String == "Documents" { NSLog("MD Reviewer workspace loaded") }
         }
@@ -98,7 +181,40 @@ final class ReaderApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let picker = NSOpenPanel()
         picker.allowsMultipleSelection = parameters.allowsMultipleSelection
-        picker.beginSheetModal(for: window) { completionHandler($0 == .OK ? picker.urls : nil) }
+        picker.canChooseDirectories = parameters.allowsDirectories
+        picker.canChooseFiles = !parameters.allowsDirectories
+        selectedMarkdown = nil
+        picker.beginSheetModal(for: window) { response in
+            if response == .OK, !parameters.allowsDirectories, let file = picker.url,
+               ["md", "markdown", "txt"].contains(file.pathExtension.lowercased()) {
+                self.selectedMarkdown = file
+            }
+            completionHandler(response == .OK ? picker.urls : nil)
+        }
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == "127.0.0.1",
+              message.frameInfo.securityOrigin.port == origin?.port else {
+            replyHandler(nil, "Invalid origin")
+            return
+        }
+        if message.name == "desktop" {
+            let defaults = UserDefaults.standard
+            if let command = message.body as? String {
+                if command == "path" { openPath(nil) }
+                else if UUID(uuidString: command) != nil { defaults.set(command, forKey: "lastWorkspace") }
+            }
+            replyHandler(defaults.string(forKey: "lastWorkspace") ?? "", nil)
+            return
+        }
+        guard let file = selectedMarkdown, let paths = message.body as? [String] else {
+            replyHandler([String: String](), nil)
+            return
+        }
+        selectedMarkdown = nil
+        replyHandler(localImages(for: file, paths: paths), nil)
     }
 
     func webView(_ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -146,8 +262,16 @@ let menu = NSMenu()
 let item = NSMenuItem()
 menu.addItem(item)
 let appMenu = NSMenu()
+let aboutItem = appMenu.addItem(withTitle: "About MD Reviewer", action: #selector(ReaderApp.showAbout(_:)), keyEquivalent: "")
+aboutItem.target = delegate
+appMenu.addItem(.separator())
 appMenu.addItem(withTitle: "Quit MD Reviewer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 item.submenu = appMenu
+let fileItem = NSMenuItem()
+menu.addItem(fileItem)
+let fileMenu = NSMenu(title: "File")
+fileMenu.addItem(withTitle: "Open by Path…", action: #selector(ReaderApp.openPath(_:)), keyEquivalent: "o").target = delegate
+fileItem.submenu = fileMenu
 let editItem = NSMenuItem()
 menu.addItem(editItem)
 let editMenu = NSMenu(title: "Edit")

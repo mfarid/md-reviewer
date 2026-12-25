@@ -443,3 +443,19 @@ def test_workspaces_pagination_move_and_remove(client, django_user_model):
     assert client.delete(path, HTTP_IF_MATCH=moved['ETag']).status_code == 204
     assert client.get(path).status_code == 404
     assert client.get(DOCS + '?page=1&workspace=invalid').status_code == 400
+
+
+def test_relinked_images_survive_reload_and_restore(client):
+    original = payload()
+    doc = post(client, DOCS, original).json()
+    root = DOCS + doc["id"] + "/"
+    attach = root + "versions/" + doc["version"] + "/images/"
+    images = {"a.svg": "data:image/svg+xml;base64,PHN2Zy8+"}
+    assert post(client, attach, {"images": images}).json() == images
+    assert post(client, attach, {"images": {"a.svg": "data:image/png;base64,eA=="}}).json() == images
+    assert post(client, attach, {"images": {"x": "https://example.com/"}}).status_code == 400
+    loaded = client.get(root).json()
+    assert loaded["source"] == original["source"]
+    assert loaded["images"] == images
+    backup = client.get(root + "export/").json()
+    assert post(client, "/api/v1/imports/", backup).json()["images"] == images

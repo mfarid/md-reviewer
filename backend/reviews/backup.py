@@ -23,7 +23,7 @@ def download(doc):
             "origin__snapshot__comparison", "removed_from__snapshot__comparison",
         )
         versions.append({
-            "title": v.title, "created_at": v.created_at.isoformat(), "source": v.source, "complete": v.complete,
+            "title": v.title, "created_at": v.created_at.isoformat(), "source": v.source, "images": v.images, "complete": v.complete,
             "sections": list(v.sections.values("start", "end", "reviewed")),
             "position": v.position, "draft": v.draft,
             "compared": bool(v.comparison),
@@ -79,6 +79,7 @@ class SavedItem(serializers.Serializer):
 
 
 class SavedVersion(serializers.Serializer):
+    images = serializers.DictField(default=dict)
     compared = serializers.BooleanField(default=False)
     review_items = SavedItem(many=True, default=list)
     title = serializers.CharField(max_length=240, trim_whitespace=False)

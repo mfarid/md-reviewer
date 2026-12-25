@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { provide, reactive, computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, CodeXml, List, MessageSquare, Circle, CircleAlert, CircleCheck, Maximize2, Minimize2, GitCompare, Plus, Send, X } from '@lucide/vue'
 import { repository, Stale, type Comment, type DocumentData, type Entry, type State, type ReviewItem } from './api'
 import RevisionReport from './RevisionReport.vue'
@@ -18,6 +18,12 @@ import RevisionEditor from './RevisionEditor.vue'
 
 const doc = defineModel<DocumentData>('doc', { required: true })
 const dirty = defineModel<boolean>('dirty', { required: true })
+const localImages = reactive(new Map(Object.entries(doc.value.images ?? {})))
+provide('saveImages', async (images: Map<string, string>) => {
+  const stored = await repository.attachImages(doc.value, images)
+  for (const [key, data] of Object.entries(stored)) localImages.set(key, data)
+})
+provide('localImages', localImages)
 const parsed = parseDocument(doc.value.source)
 const ids = parsed.sections.map(s => s.id)
 const lines = doc.value.source.replace(/\r\n?/g, '\n').split('\n')

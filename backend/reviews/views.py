@@ -45,7 +45,7 @@ def detail(doc, status=200, version_id=None):
     unplaced = comments.filter(snapshot=version, section=None)
     return Response({
         "id": doc.id, "workspace": doc.workspace_id, "title": version.title, "active_version": doc.versions.get(number=doc.active_number).pk,
-        "version": version.id, "number": version.number, "source": version.source,
+        "version": version.id, "number": version.number, "source": version.source, "images": version.images,
         "versions": list(doc.versions.values("id", "number", "title", "created_at", "complete")),
         "sections": serializers.SectionSerializer(sections, many=True).data,
         "coverage": coverage.line_counts(
@@ -109,6 +109,18 @@ def search(request):
         document__owner=request.user, number=F("document__active_number"), source__icontains=query,
     )
     return Response(list(matches.values_list("document_id", flat=True)))
+
+
+@api_view(["POST"])
+@transaction.atomic
+def attach_images(request, pk, version):
+    doc = services.lock(request.user, pk=pk)
+    snapshot = get_object_or_404(doc.versions, pk=version)
+    incoming = validated(serializers.ImageSet, request.data)["images"]
+    # Only fill missing images. Relinking never changes existing review content.
+    snapshot.images = validated(serializers.ImageSet, {"images": incoming | snapshot.images})["images"]
+    snapshot.save(update_fields=["images"])
+    return Response(snapshot.images)
 
 
 @api_view(["GET", "DELETE", "PATCH"])

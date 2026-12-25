@@ -277,9 +277,21 @@ nav button[aria-current] > span { min-width: 0 }
 .document-actions { margin-top: 8px }
 .document-actions select { width: auto; max-width: 65%; margin: 0; padding: 5px; font-size: 12px }
 .document-actions button { font-size: 12px; color: #a32d31 }
-.workspace-picker { margin-bottom: 24px; gap: 16px }
-.workspace-picker label { display: flex; align-items: center; gap: 12px }
-.workspace-picker select { width: auto; margin: 0; max-width: 50vw }
+.workspace-picker { margin-bottom: 24px; gap: 16px; flex-wrap: wrap }
+.workspace-label { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; font-weight: 500 }
+.workspace-select { position: relative; display: inline-flex; max-width: 100%; color: var(--accent) }
+.workspace-select select {
+  appearance: none; -webkit-appearance: none; width: auto; min-width: 160px; max-width: min(50vw, 340px);
+  margin: 0; padding: 10px 38px 10px 14px; border: 1px solid #cfd9d1; border-radius: 10px;
+  background: white; color: var(--ink); font: 550 14px/1.4 system-ui, sans-serif;
+  text-overflow: ellipsis; cursor: pointer; box-shadow: 0 1px 2px #183c2d06;
+  transition: border-color .15s, box-shadow .15s;
+}
+.workspace-select select:hover:not(:disabled) { border-color: #8aa99a }
+.workspace-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 4px var(--mint) }
+.workspace-select select:disabled { cursor: wait; opacity: .6 }
+.workspace-select > svg { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); pointer-events: none }
+.workspace-create { gap: 6px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; font-weight: 500; color: var(--accent); background: white }
 .reader.full-width { width: 100%; max-width: none }
 .reader.full-width > .toolbar { padding-inline: 16px }
 @media (min-width: 981px) {

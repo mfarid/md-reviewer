@@ -9,7 +9,18 @@ class RangeSerializer(serializers.Serializer):
     end = serializers.IntegerField(min_value=1)
 
 
-class ImportSerializer(serializers.Serializer):
+class ImageSet(serializers.Serializer):
+    images = serializers.DictField(child=serializers.RegexField(
+        r"^data:image/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/]+=*$"
+    ), default=dict)
+
+    def validate_images(self, images):
+        if sum(len(k.encode()) + len(v) for k, v in images.items()) > 2 * 1024 * 1024:
+            raise serializers.ValidationError("Local images exceed 2 MiB.")
+        return images
+
+
+class ImportSerializer(ImageSet):
     request_id = serializers.UUIDField()
     filename = serializers.CharField(max_length=255, allow_blank=True, default="")
     source = serializers.CharField(trim_whitespace=False)

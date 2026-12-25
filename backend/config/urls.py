@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/v1/documents/<uuid:pk>/position/", views.position),
     path("api/v1/documents/<uuid:pk>/draft/", views.draft),
     path("api/v1/documents/<uuid:pk>/versions/", views.revision),
+    path("api/v1/documents/<uuid:pk>/versions/<uuid:version>/images/", views.attach_images),
     path("api/v1/documents/<uuid:pk>/versions/<uuid:version>/", views.history),
     path("api/v1/documents/<uuid:pk>/export/", views.export),
     path("api/v1/documents/<uuid:pk>/versions/preview/", views.preview),

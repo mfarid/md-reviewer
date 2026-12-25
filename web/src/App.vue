@@ -1,44 +1,50 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { ArrowRight, BookOpen, FileText, FileUp, LogOut, Monitor, Plus, X } from '@lucide/vue'
+import { ArrowRight, BookOpen, ChevronDown, FileText, FileUp, LogOut, Monitor, Plus, X } from '@lucide/vue'
 import { repository, csrf, type DocumentData } from './api'
 import RecentDocuments from './RecentDocuments.vue'
 import Reader from './Reader.vue'
 import sample from './sample.md?raw'
-import MarkdownIt from 'markdown-it'
-const imageParser = new MarkdownIt('commonmark')
+import { embedImages, nearbyImages, replaceImages, imageBridge } from './images'
+declare global {
+  interface Window {
+    openMarkdown: (source: string, filename: string) => Promise<string>
+    webkit?: { messageHandlers?: { desktop?: { postMessage(command: string): Promise<string> } } }
+  }
+}
+const desktop = window.webkit?.messageHandlers?.desktop
 const imageInput = ref<HTMLInputElement>()
 const imageCount = ref(0)
 async function attachImages() {
   const files = Array.from(imageInput.value?.files || [])
   if (imageInput.value) imageInput.value.value = ''
   await run(async () => {
-    const images = new Map<string, string>()
-    for (const file of files) {
-      if (!/^image\/(png|jpeg|gif|webp|avif)$/.test(file.type)) throw Error('Choose PNG, JPEG, GIF, WebP or AVIF images.')
-      if (file.size > 700000) throw Error('Companion images must fit within the 1 MiB document limit.')
-      const url = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file)
-      })
-      images.set(file.name, url)
-    }
-    let text = source.value
-    let attached = 0
-    for (const token of imageParser.parse(text, {})) {
-      for (const child of token.children || []) {
-        if (child.type !== 'image') continue
-        const src = child.attrGet('src') || ''
-        if (/^(?:[a-z]+:|\/\/)/i.test(src)) continue
-        let name: string
-        try { name = decodeURIComponent(src.split('/').pop() || '') } catch { continue }
-        const image = images.get(name)
-        if (image) { text = text.split(src).join(image); attached++ }
-      }
-    }
+    const { source: text, count: attached } = await embedImages(source.value, files)
     if (!attached) throw Error('No selected image names match relative image links in this Markdown.')
-    if (new Blob([text]).size > 1024 * 1024) throw Error('Markdown with embedded images exceeds 1 MiB. Use smaller images or web image URLs.')
     changeSource(text, filename.value)
     imageCount.value = attached
+  })
+}
+
+const folderInput = ref<HTMLInputElement>()
+const folderMarkdown = shallowRef<File[]>([])
+const folderFiles = shallowRef<File[]>([])
+async function pickFolder() {
+  folderFiles.value = Array.from(folderInput.value?.files || [])
+  if (folderInput.value) folderInput.value.value = ''
+  folderMarkdown.value = folderFiles.value.filter(file => /\.(md|markdown)$/i.test(file.name))
+  if (folderMarkdown.value.length === 1) await importFolderMarkdown(folderMarkdown.value[0])
+  else if (!folderMarkdown.value.length) error.value = 'No Markdown files found in this folder.'
+}
+async function importFolderMarkdown(file: File) {
+  await run(async () => {
+    if (file.size > 1024 * 1024) throw Error('Choose a file up to 1 MiB.')
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+    const result = await embedImages(text, folderFiles.value, file.webkitRelativePath)
+    changeSource(result.source, file.name)
+    imageCount.value = result.count
+    folderMarkdown.value = []
+    folderFiles.value = []
   })
 }
 
@@ -53,10 +59,13 @@ async function addWorkspace() {
     const target = await repository.addWorkspace(name.trim())
     workspaces.value = await repository.workspaces()
     workspace.value = target.id
-    localStorage.setItem('mdreviewer.workspace', workspace.value)
+    selectWorkspace()
   })
 }
-function selectWorkspace() { localStorage.setItem('mdreviewer.workspace', workspace.value) }
+function selectWorkspace() {
+  localStorage.setItem('mdreviewer.workspace', workspace.value)
+  void desktop?.postMessage(workspace.value)
+}
 
 const source = ref('')
 const filename = ref('')
@@ -93,6 +102,12 @@ function pick() {
     } catch { throw Error('Choose a UTF-8 Markdown or plain text file.') }
     if (!text.trim() || text.includes('\0')) throw Error('Choose a nonempty text file.')
     changeSource(text, file.name)
+    if (imageBridge) {
+      const images = await nearbyImages(text)
+      const result = replaceImages(text, images)
+      changeSource(result.source, file.name)
+      imageCount.value = result.count
+    }
   })
 }
 function restore() {
@@ -118,7 +133,7 @@ function openDocument(id?: string) {
     window.scrollTo(0, 0)
   })
 }
-function load() {
+async function load() {
   const id = location.hash.slice(1)
   if (dirty.value && !confirm('Discard unsaved edits?')) {
     history.pushState(null, '', '#' + current.value!.id)
@@ -126,9 +141,10 @@ function load() {
   }
   dirty.value = false
   current.value = undefined
-  run(async () => {
+  await run(async () => {
     workspaces.value = await repository.workspaces()
-    if (!workspaces.value.some(w => w.id === workspace.value)) workspace.value = workspaces.value[0].id
+    if (desktop) workspace.value = await desktop.postMessage('workspace')
+    if (!workspaces.value.some(w => w.id === workspace.value)) workspace.value = (workspaces.value.find(w => w.name === 'Personal') ?? workspaces.value[0]).id
     if (id) current.value = await repository.get(id)
   })
 }
@@ -136,7 +152,21 @@ function warn(event: BeforeUnloadEvent) {
   if (dirty.value || source.value) { event.preventDefault(); event.returnValue = true }
 }
 onMounted(() => {
-  load()
+  const loaded = load()
+  window.openMarkdown = async (text, name) => {
+    await loaded
+    if (busy.value || dirty.value || source.value) return 'Finish the current edit or import first.'
+    busy.value = true
+    try {
+      const images = await nearbyImages(text)
+      current.value = await repository.create(text, name, crypto.randomUUID(), workspace.value, Object.fromEntries(images))
+      changeSource('')
+      history.pushState(null, '', '#' + current.value.id)
+      window.scrollTo(0, 0)
+      return ''
+    } catch (e) { return (e as Error).message }
+    finally { busy.value = false }
+  }
   window.addEventListener('popstate', load)
   window.addEventListener('beforeunload', warn)
 })
@@ -159,8 +189,13 @@ onBeforeUnmount(() => {
   <Reader v-if="current" :key="current.version" v-model:doc="current" v-model:dirty="dirty" />
   <main v-else class="library">
     <div class="row workspace-picker">
-      <label>Workspace <select aria-label="Workspace" v-model="workspace" :disabled="busy" @change="selectWorkspace"><option v-for="w in workspaces" :key="w.id" :value="w.id">{{ w.name }}</option></select></label>
-      <button :disabled="busy" @click="addWorkspace">New workspace</button>
+      <label class="workspace-label">Workspace
+        <span class="workspace-select">
+          <select aria-label="Workspace" v-model="workspace" :disabled="busy" @change="selectWorkspace"><option v-for="w in workspaces" :key="w.id" :value="w.id">{{ w.name }}</option></select>
+          <ChevronDown :size="16" aria-hidden="true" />
+        </span>
+      </label>
+      <button class="workspace-create" :disabled="busy" @click="addWorkspace"><Plus :size="16" />New workspace</button>
     </div>
     <div class="row library-title">
       <h1>Documents</h1>
@@ -172,8 +207,17 @@ onBeforeUnmount(() => {
         <div class="row">
           <h2><Plus />New document</h2>
           <button class="quiet" type="button" :disabled="busy" @click="input?.click()"><FileUp /> Choose file</button>
+          <button class="quiet" type="button" :disabled="busy" @click="folderInput?.click()">Choose folder with images</button>
+          <button v-if="desktop" class="quiet" type="button" :disabled="busy || !!source" @click="desktop.postMessage('path')">Open by path…</button>
+          <input ref="folderInput" hidden type="file" webkitdirectory multiple @change="pickFolder">
           <input ref="input" hidden type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" @change="pick">
         </div>
+        <label v-if="folderMarkdown.length">Choose Markdown in this folder
+          <select @change="importFolderMarkdown(folderMarkdown[Number(($event.target as HTMLSelectElement).value)])">
+            <option disabled selected>Select a file…</option>
+            <option v-for="(file, index) in folderMarkdown" :key="file.webkitRelativePath" :value="index">{{ file.webkitRelativePath }}</option>
+          </select>
+        </label>
         <div v-if="filename" class="file">
           <FileText />{{ filename }}
           <button type="button" class="quiet" aria-label="Remove file" @click="changeSource('')"><X /></button>
@@ -182,7 +226,7 @@ onBeforeUnmount(() => {
           placeholder="Paste Markdown or plain text here…" spellcheck="false"
           @input="changeSource(($event.target as HTMLTextAreaElement).value)"></textarea>
         <div class="row"><button type="button" class="quiet" :disabled="busy || !source" @click="imageInput?.click()">Attach companion images</button><small v-if="imageCount">{{ imageCount }} images embedded</small></div>
-        <input ref="imageInput" type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif" @change="attachImages">
+        <input ref="imageInput" type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.svg" @change="attachImages">
         <p class="hint">Markdown or UTF-8 text · Up to 1 MiB including embedded images</p>
         <p class="hint">Use <code>## Heading</code> for each review section. Plain text works too.</p>
         <p v-if="error" role="alert">{{ error }}</p>

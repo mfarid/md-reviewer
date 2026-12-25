@@ -22,10 +22,13 @@ PYTHONPATH="$PWD/backend:$PWD/macos" PYINSTALLER_CONFIG_DIR="$stage/cache" "$pyt
   --add-data "$PWD/web/dist:dist" --add-data "$PWD/backend/templates:templates" macos/server.py
 mkdir -p "$stage/app/Contents/"{MacOS,Resources}
 cp macos/Info.plist "$stage/app/Contents/"
+/usr/libexec/PlistBuddy -c "Add :MDReviewerBuildDate string $(date -u '+%Y-%m-%d %H:%M UTC')" "$stage/app/Contents/Info.plist"
+cp macos/AppIcon.icns "$stage/app/Contents/Resources/"
 mv "$stage/dist/reader-server" "$stage/app/Contents/Resources/"
 cp LICENSE "$stage/app/Contents/Resources/"
 "$python" macos/smoke.py "$stage/app/Contents/Resources/reader-server/reader-server"
-swiftc -module-cache-path "$stage/swift-cache" -target arm64-apple-macos14.0 -O macos/App.swift -o "$stage/app/Contents/MacOS/MDReader"
+cp macos/App.swift "$stage/main.swift"
+swiftc -module-cache-path "$stage/swift-cache" -target arm64-apple-macos14.0 -O "$stage/main.swift" macos/LocalImages.swift -o "$stage/app/Contents/MacOS/MDReader"
 codesign --force --sign - "$stage/app"
 mkdir -p "$output"
 if [ -e "$app" ]; then mv "$app" "$stage/previous.app"; fi
@@ -34,3 +37,4 @@ mkdir "$stage/image"
 ditto "$app" "$stage/image/MD Reviewer.app"
 ln -s /Applications "$stage/image/Applications"
 hdiutil create -ov -fs HFS+ -format UDZO -volname 'MD Reviewer' -srcfolder "$stage/image" "$output/MD-Reviewer-Apple-Silicon.dmg"
+(cd "$output" && shasum -a 256 MD-Reviewer-Apple-Silicon.dmg > SHA256SUMS)

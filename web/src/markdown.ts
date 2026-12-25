@@ -3,6 +3,8 @@ import type Token from 'markdown-it/lib/token.mjs'
 
 const options = { html: false, maxNesting: 20 }
 const md = new MarkdownIt('commonmark', options).enable(['table', 'strikethrough'])
+const validateLink = md.validateLink.bind(md)
+md.validateLink = url => /^data:image\/svg\+xml;base64,/i.test(url) || validateLink(url)
 const prefix = /^\[([A-Za-z0-9_-]+)\]\s+/
 
 export function parseDocument(source: string) {

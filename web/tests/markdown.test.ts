@@ -40,3 +40,11 @@ test('untrusted HTML and links stay inert while HTTPS images render', async () =
   expect(html).toContain('&lt;script&gt;')
   expect(html).toContain('https://example.com')
 })
+
+test('embedded SVG renders as an image while active URLs remain inert', async () => {
+  const svg = 'data:image/svg+xml;base64,PHN2Zy8+'
+  const doc = parseDocument(`![Battery](${svg}) ![bad](javascript:alert%281%29)`)
+  const html = await renderToString(createSSRApp(() => h(MarkdownBody, doc.sections[0])))
+  expect(html).toContain(`src="${svg}"`)
+  expect(html).not.toContain('src="javascript:')
+})

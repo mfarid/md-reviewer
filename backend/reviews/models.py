@@ -34,6 +34,7 @@ class Snapshot(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     document = models.ForeignKey(Document, related_name="versions", on_delete=models.CASCADE)
     source = models.TextField()
+    images = models.JSONField(default=dict)
     number = models.PositiveIntegerField(default=1)
     request_id = models.UUIDField(null=True)
     title = models.CharField(max_length=240, default="")

@@ -28,6 +28,7 @@ export interface Draft { editor?: string; comments: Record<number, Entry> }
 export interface DocumentData extends Base {
   workspace: string | null
   coverage: Coverage; comparison: Comparison | null; items: ReviewItem[]
+  images: Record<string, string>
   source: string; sections: Section[]; etag: string; version: string; active_version: string
   versions: (Base & { number: number; complete: boolean; created_at: string })[]
   number: number; draft: Partial<Draft>; token: number; complete: boolean; comment_count: number
@@ -64,6 +65,9 @@ async function snapshot(path: string, data?: unknown, etag?: string, method?: st
 const root = (d: DocumentData) => 'documents/' + d.id + '/'
 const ranges = (s: string) => parseDocument(s).sections.map(({ start, end }) => ({ start, end }))
 export const repository = {
+  async attachImages(d: DocumentData, images: Map<string, string>): Promise<Record<string, string>> {
+    return (await request(root(d) + 'versions/' + d.version + '/images/', { images: Object.fromEntries(images) })).json()
+  },
   async workspaces(): Promise<{id: string; name: string}[]> { return (await request('workspaces/')).json() },
   async addWorkspace(name: string): Promise<{id: string; name: string}> { return (await request('workspaces/', { name })).json() },
   async page(workspace: string, page: number, q: string, text: boolean): Promise<{results: Recent[]; count: number}> {
@@ -75,8 +79,8 @@ export const repository = {
     return (await request('documents/search/', { query })).json()
   },
   get: (id: string) => snapshot('documents/' + id + '/'),
-  create: (source: string, filename: string, request_id: string, workspace?: string) =>
-    snapshot('documents/', { request_id, source, filename, workspace, sections: ranges(source) }),
+  create: (source: string, filename: string, request_id: string, workspace?: string, images?: Record<string, string>) =>
+    snapshot('documents/', { images, request_id, source, filename, workspace, sections: ranges(source) }),
   comment: (d: DocumentData, id: string, e: Entry) =>
     snapshot('sections/' + id + '/comments/', { body: e.text, kind: e.kind, line: e.line, request_id: e.key }, d.etag),
   edit: (d: DocumentData, id: string, patch: {body?: string; resolved?: boolean; kind?: Kind; section_id?: string}) =>

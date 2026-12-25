@@ -34,7 +34,7 @@ def touch(doc):
 
 
 def snapshot(doc, data, number, request_id=None):
-    version = Snapshot.objects.create(document=doc, source=data["source"], title=data["title"],
+    version = Snapshot.objects.create(document=doc, images=data.get("images", {}), source=data["source"], title=data["title"],
                                       number=number, request_id=request_id)
     sections = Section.objects.bulk_create([
         Section(snapshot=version, ordinal=i, label=label, start=a, end=b)
